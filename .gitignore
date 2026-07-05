@@ -1,0 +1,12 @@
+# Personal documents kept alongside the project — not part of the app
+*.pdf
+*.odt
+
+# Secrets and local state
+.env
+.tailorcv/
+
+# Build artifacts
+/bin/
+node_modules/
+dist/
