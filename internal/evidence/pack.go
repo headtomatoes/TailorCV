@@ -3,7 +3,10 @@
 // write. Bullets can only claim what a Pack supports (see ADR-0001).
 package evidence
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Pack is the sole source of truth about one repo for the rest of the
 // pipeline. It is JSON-serializable so it can be cached on disk.
@@ -45,6 +48,23 @@ type File struct {
 func (p *Pack) HasFile(path string) bool {
 	for _, f := range p.FileTree {
 		if f == path {
+			return true
+		}
+	}
+	return false
+}
+
+// HasPathPrefix reports whether any file in the tree lives under dir.
+// Citation validation accepts a directory citation when the directory really
+// contains files — still evidence, just coarser-grained than a single file.
+func (p *Pack) HasPathPrefix(dir string) bool {
+	dir = strings.TrimSuffix(dir, "/")
+	if dir == "" {
+		return false
+	}
+	prefix := dir + "/"
+	for _, f := range p.FileTree {
+		if strings.HasPrefix(f, prefix) {
 			return true
 		}
 	}
