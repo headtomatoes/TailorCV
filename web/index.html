@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TailorCV</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>TailorCV</h1>
+    <p>JD-tailored Projects section from your GitHub — every bullet backed by repo evidence.</p>
+  </header>
+
+  <main class="layout">
+    <!-- ── Left: pipeline controls ─────────────────────────────── -->
+    <section class="controls">
+      <form id="rank-form">
+        <label for="user">GitHub username</label>
+        <input id="user" name="user" type="text" autocomplete="off" spellcheck="false" placeholder="headtomatoes" required>
+
+        <label for="jd">Job description</label>
+        <textarea id="jd" name="jd" rows="10" placeholder="Paste the full job description here…" required></textarea>
+
+        <button type="submit" id="rank-btn">Find matching repos</button>
+        <p class="status" id="rank-status"></p>
+      </form>
+
+      <div id="repo-panel" hidden>
+        <h2>Ranked repos <span class="hint">— pick the ones to feature</span></h2>
+        <p class="keywords" id="jd-keywords"></p>
+        <ul class="repo-list" id="repo-list"></ul>
+        <p class="gap-note" id="gap-preview"></p>
+
+        <button id="generate-btn">Generate CV section</button>
+        <p class="status" id="generate-status"></p>
+      </div>
+    </section>
+
+    <!-- ── Right: results ──────────────────────────────────────── -->
+    <section class="results" id="results" hidden>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="preview">CV preview</button>
+        <button class="tab" data-tab="markdown">Markdown</button>
+        <button class="tab" data-tab="dropped">Dropped bullets <span id="dropped-count" class="badge"></span></button>
+        <button class="tab" data-tab="gaps">Gap report</button>
+      </nav>
+
+      <div class="tab-pane active" id="pane-preview">
+        <div class="toolbar">
+          <span class="hint">Header and education are editable — click to type. They are saved locally and prefilled from your GitHub profile where possible.</span>
+          <button id="pdf-btn">Download PDF</button>
+        </div>
+
+        <div class="cv" id="cv-sheet">
+          <h1 class="cv-name" id="cv-name" contenteditable="true" data-placeholder="Your Name"></h1>
+          <p class="cv-location" id="cv-location" contenteditable="true" data-placeholder="City, Country"></p>
+          <p class="cv-contact" id="cv-contact" contenteditable="true" data-placeholder="email | phone | github.com/you | linkedin.com/in/you"></p>
+
+          <div id="cv-summary-section" style="display: none">
+            <h2 class="cv-heading">Summary</h2>
+            <p class="cv-summary" id="cv-summary" contenteditable="true"></p>
+          </div>
+
+          <div id="cv-education-section">
+            <h2 class="cv-heading">Education</h2>
+            <div id="cv-education"></div>
+            <button id="add-edu-btn" class="screen-only" type="button">+ Add school</button>
+          </div>
+
+          <div id="cv-skills-section">
+            <h2 class="cv-heading">Skills</h2>
+            <p class="cv-skills" id="cv-skills"></p>
+          </div>
+
+          <h2 class="cv-heading">Projects</h2>
+          <div id="cv-projects"></div>
+        </div>
+      </div>
+
+      <div class="tab-pane" id="pane-markdown">
+        <div class="toolbar">
+          <span class="hint">Paste-ready Markdown, Gap Report included below the rule.</span>
+          <button id="copy-btn">Copy</button>
+        </div>
+        <pre id="markdown-out"></pre>
+      </div>
+
+      <div class="tab-pane" id="pane-dropped">
+        <p class="pane-intro">Bullets the validator rejected, with the reason. This is the honesty check working — nothing here reached your CV.</p>
+        <div id="dropped-out"></div>
+      </div>
+
+      <div class="tab-pane" id="pane-gaps">
+        <p class="pane-intro">JD requirements with no evidence in the featured repos. Not for your CV — address these in your cover letter or interview.</p>
+        <ul id="gaps-out"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

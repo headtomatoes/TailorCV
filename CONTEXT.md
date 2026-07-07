@@ -52,12 +52,29 @@ A single achievement sentence inside a Project Entry, grounded in an Evidence
 Citation and phrased for the JD.
 _Avoid_: line, highlight, achievement (unqualified)
 
+**Seeker Profile**:
+The Job Seeker's identity block on the CV — name, location, contact details,
+links, education. Not derived from any Candidate Repo: prefilled where the
+GitHub Users API can (name, location, public email, blog), typed in by the Job
+Seeker for the rest (education, phone), and persisted in their browser across
+runs. Evidence rules do not apply to it; it is the Job Seeker's own statement.
+_Avoid_: user profile, account, header (unqualified)
+
 **Tailoring**:
 Rewriting and re-ranking Project Bullets — and selecting Featured Repos — so
 the experience most relevant to the JD appears first, phrased in the JD's own
 vocabulary. Tailoring never invents experience the Evidence Pack doesn't
 support; stretching adjacent evidence into a claimed skill is out of bounds.
 _Avoid_: optimizing, keyword stuffing
+
+**Tailored Summary**:
+The short opening paragraph of the CV, generated fresh each run and phrased
+for the JD. Unlike the Seeker Profile, evidence rules fully apply: every tech
+claim in it must be backed by the Featured Repos' Evidence Packs, checked by
+the same validation as Project Bullets. The Job Seeker may edit the wording
+afterward; it is never persisted across runs, because a summary tailored to
+one JD is wrong for the next.
+_Avoid_: objective, bio, about me
 
 **Gap Report**:
 A companion output — never part of the CV text — listing JD requirements for

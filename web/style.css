@@ -1,0 +1,284 @@
+/* ── App chrome ─────────────────────────────────────────────────── */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: #eef1f4;
+  color: #1c2530;
+}
+
+.app-header {
+  padding: 18px 28px 14px;
+  background: #16202b;
+  color: #f2f5f8;
+}
+.app-header h1 { margin: 0; font-size: 20px; letter-spacing: 0.5px; }
+.app-header p { margin: 4px 0 0; font-size: 13px; color: #9db0c2; }
+
+.layout {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 24px;
+  padding: 24px 28px;
+  align-items: start;
+}
+@media (max-width: 980px) {
+  .layout { grid-template-columns: 1fr; }
+}
+
+/* ── Controls column ────────────────────────────────────────────── */
+
+.controls {
+  background: #fff;
+  border: 1px solid #d8dee5;
+  border-radius: 8px;
+  padding: 18px;
+}
+
+.controls label {
+  display: block;
+  margin: 12px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #5a6b7d;
+}
+.controls label:first-child { margin-top: 0; }
+
+.controls input[type="text"],
+.controls textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #c4ccd5;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 14px;
+}
+.controls textarea { resize: vertical; min-height: 140px; }
+.controls input:focus, .controls textarea:focus {
+  outline: 2px solid #3b6ea5;
+  outline-offset: -1px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  border-radius: 5px;
+  padding: 9px 16px;
+  background: #2b5d8f;
+  color: #fff;
+  font-weight: 600;
+}
+button:hover { background: #234c76; }
+button:disabled { background: #9db0c2; cursor: wait; }
+#rank-btn, #generate-btn { margin-top: 14px; width: 100%; }
+
+.status { font-size: 13px; color: #5a6b7d; min-height: 1.2em; margin: 8px 0 0; }
+.status.error { color: #a4292e; }
+
+.hint { font-weight: 400; font-size: 12px; color: #7d8b99; }
+
+#repo-panel { margin-top: 20px; border-top: 1px solid #e2e7ec; padding-top: 14px; }
+#repo-panel h2 { font-size: 15px; margin: 0 0 6px; }
+
+.keywords { font-size: 12px; color: #5a6b7d; margin: 0 0 10px; }
+.keywords b { color: #1c2530; }
+
+.repo-list { list-style: none; margin: 0; padding: 0; }
+.repo-list li {
+  display: flex;
+  gap: 10px;
+  padding: 8px 6px;
+  border-radius: 5px;
+  align-items: flex-start;
+}
+.repo-list li:hover { background: #f4f7fa; }
+.repo-list input[type="checkbox"] { margin-top: 3px; }
+.repo-meta { min-width: 0; }
+.repo-name { font-weight: 600; font-size: 14px; }
+.repo-score {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2b5d8f;
+  margin-left: 6px;
+}
+.repo-terms { font-size: 12px; color: #5a6b7d; margin-top: 2px; }
+.repo-sub { font-size: 11px; color: #93a1af; margin-top: 1px; }
+
+.gap-note { font-size: 12px; color: #8a6d1f; margin: 10px 0 0; }
+
+/* ── Results column ─────────────────────────────────────────────── */
+
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.tab {
+  background: #dde4ea;
+  color: #3a4a5a;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 8px 14px;
+}
+.tab:hover { background: #cfd8e1; }
+.tab.active { background: #16202b; color: #fff; }
+.badge {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: #a4292e;
+  color: #fff;
+  font-size: 11px;
+  text-align: center;
+}
+.badge:empty { display: none; }
+
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+#markdown-out {
+  background: #16202b;
+  color: #dce6f0;
+  padding: 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.pane-intro { font-size: 13px; color: #5a6b7d; max-width: 640px; }
+
+.dropped-repo { margin-bottom: 18px; }
+.dropped-repo h3 { font-size: 14px; margin: 0 0 6px; }
+.dropped-item {
+  background: #fff;
+  border: 1px solid #e5d5d5;
+  border-left: 4px solid #a4292e;
+  border-radius: 5px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.dropped-reason { font-weight: 700; color: #a4292e; display: block; margin-bottom: 3px; }
+
+#gaps-out { padding-left: 18px; font-size: 14px; }
+#gaps-out li { margin-bottom: 6px; }
+#gaps-out .adjacent { color: #5a6b7d; font-size: 13px; }
+
+.empty-note { color: #4c7a4c; font-size: 14px; }
+
+/* ── The CV sheet: styled after DEMO_CV.png ─────────────────────── */
+
+.cv {
+  background: #fff;
+  width: 100%;
+  max-width: 8.5in;
+  min-height: 9in;
+  margin: 0 auto;
+  padding: 0.65in 0.7in;
+  box-shadow: 0 2px 14px rgba(20, 30, 40, 0.18);
+  font-family: Georgia, "Times New Roman", Times, serif;
+  color: #000;
+  font-size: 13.5px;
+  line-height: 1.38;
+}
+
+.cv [contenteditable]:focus { outline: 1.5px dashed #3b6ea5; outline-offset: 2px; }
+.cv [contenteditable]:empty::before {
+  content: attr(data-placeholder);
+  color: #98a4b0;
+}
+
+.cv-name {
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+  margin: 0 0 2px;
+}
+.cv-location { text-align: center; margin: 0 0 2px; font-size: 13.5px; }
+.cv-contact { text-align: center; margin: 0 0 10px; font-size: 13px; }
+
+.cv-heading {
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border-bottom: 1.5px solid #000;
+  padding-bottom: 2px;
+  margin: 16px 0 8px;
+}
+
+.cv-summary { margin: 0; }
+.cv-skills { margin: 0; }
+
+.cv-edu-degree { margin: 1px 0 0; }
+
+/* Screen-only education controls: never printed, quiet on screen. */
+#add-edu-btn {
+  background: none;
+  color: #2b5d8f;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 0;
+}
+#add-edu-btn:hover { background: none; text-decoration: underline; }
+.edu-remove {
+  background: none;
+  color: #b0bac4;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 2px;
+}
+.edu-remove:hover { background: none; color: #a4292e; }
+
+.cv-entry { margin-bottom: 12px; }
+.cv-entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.cv-entry-name { font-weight: 700; font-size: 14px; }
+.cv-entry-dates { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.cv-entry-link { font-size: 12.5px; margin: 0 0 3px; }
+.cv-entry-link a { color: #1a0dab; }
+.cv-entry ul { margin: 2px 0 0; padding-left: 16px; }
+.cv-entry li { margin-bottom: 2px; }
+
+/* ── Print: the CV sheet becomes the whole page ─────────────────── */
+
+@page { size: letter; margin: 0.55in 0.6in; }
+
+@media print {
+  body { background: #fff; }
+  /* Remove everything but the CV sheet from layout — display:none (not
+     visibility) so the hidden chrome can't produce blank trailing pages. */
+  .app-header, .controls, .tabs, .toolbar { display: none !important; }
+  .tab-pane { display: none !important; }
+  #pane-preview { display: block !important; }
+  .layout { display: block; padding: 0; }
+  #cv-sheet {
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+  .cv [contenteditable]:focus { outline: none; }
+  .cv [contenteditable]:empty { display: none; }
+  .cv-entry { break-inside: avoid; }
+  .screen-only { display: none !important; }
+  .print-hide { display: none !important; }
+}

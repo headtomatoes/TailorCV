@@ -344,8 +344,9 @@ func TestRenderMarkdown(t *testing.T) {
 		Adjacent: []rank.Match{{Term: "docker", Repo: "mangahub"}},
 	}}
 
-	md := RenderMarkdown(entries, gaps)
+	md := RenderMarkdown("Backend-focused CS student working in Go.", entries, gaps)
 	for _, want := range []string{
+		"## Summary\nBackend-focused CS student working in Go.",
 		"## mangahub  (Oct 2025 – Dec 2025)",
 		"- Designed six Go microservices.",
 		"### Gap Report (not for your CV)",

@@ -46,6 +46,31 @@ func TestRepoSendsAuthAndParses(t *testing.T) {
 	}
 }
 
+func TestUserParsesProfileFields(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/users/headtomatoes" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		w.Write([]byte(`{
+			"login": "headtomatoes",
+			"name": "Anh Phung",
+			"location": "Hanoi, Vietnam",
+			"email": null,
+			"blog": "https://example.dev",
+			"html_url": "https://github.com/headtomatoes"
+		}`))
+	})
+
+	info, err := c.User(context.Background(), "headtomatoes")
+	if err != nil {
+		t.Fatalf("User: %v", err)
+	}
+	if info.Name != "Anh Phung" || info.Location != "Hanoi, Vietnam" ||
+		info.Blog != "https://example.dev" || info.Email != "" {
+		t.Errorf("bad parse: %+v", info)
+	}
+}
+
 func TestNotFoundIsSentinel(t *testing.T) {
 	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
@@ -76,6 +101,26 @@ func TestRawFileUsesRawMediaTypeAndEscapesPath(t *testing.T) {
 		t.Fatalf("RawFile: %v", err)
 	}
 	if string(data) != "name: ci" {
+		t.Errorf("content = %q", data)
+	}
+}
+
+func TestReadmeUsesReadmeEndpointRaw(t *testing.T) {
+	c := testClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/o/r/readme" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		if got := r.Header.Get("Accept"); got != "application/vnd.github.raw+json" {
+			t.Errorf("Accept = %q", got)
+		}
+		w.Write([]byte("# Hello"))
+	})
+
+	data, err := c.Readme(context.Background(), "o", "r")
+	if err != nil {
+		t.Fatalf("Readme: %v", err)
+	}
+	if string(data) != "# Hello" {
 		t.Errorf("content = %q", data)
 	}
 }

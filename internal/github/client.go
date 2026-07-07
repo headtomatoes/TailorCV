@@ -56,6 +56,29 @@ type TreeEntry struct {
 	Size int64  `json:"size"`
 }
 
+// UserInfo carries the public profile fields the Seeker Profile can be
+// prefilled from. GitHub has no education or phone fields — those are always
+// typed in by the Job Seeker.
+type UserInfo struct {
+	Login    string `json:"login"`
+	Name     string `json:"name"`
+	Location string `json:"location"`
+	Email    string `json:"email"` // public profile email only
+	Blog     string `json:"blog"`
+	Company  string `json:"company"`
+	Bio      string `json:"bio"`
+	HTMLURL  string `json:"html_url"`
+}
+
+// User fetches a user's public profile.
+func (c *Client) User(ctx context.Context, user string) (*UserInfo, error) {
+	var info UserInfo
+	if err := c.getJSON(ctx, "/users/"+url.PathEscape(user), &info); err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
 // Repo fetches metadata for a single repository.
 func (c *Client) Repo(ctx context.Context, owner, repo string) (*RepoInfo, error) {
 	var info RepoInfo
@@ -123,6 +146,16 @@ func (c *Client) Tree(ctx context.Context, owner, repo, ref string) ([]TreeEntry
 // RawFile returns a file's raw bytes at ref (contents API, raw media type).
 func (c *Client) RawFile(ctx context.Context, owner, repo, path, ref string) ([]byte, error) {
 	u := fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s", owner, repo, escapePath(path), url.QueryEscape(ref))
+	return c.raw(ctx, u)
+}
+
+// Readme returns the repo's README raw bytes at the default branch, whatever
+// the file is actually named (GitHub resolves it).
+func (c *Client) Readme(ctx context.Context, owner, repo string) ([]byte, error) {
+	return c.raw(ctx, fmt.Sprintf("/repos/%s/%s/readme", owner, repo))
+}
+
+func (c *Client) raw(ctx context.Context, u string) ([]byte, error) {
 	req, err := c.newRequest(ctx, u)
 	if err != nil {
 		return nil, err
