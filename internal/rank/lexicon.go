@@ -13,6 +13,7 @@ import (
 // adjacency: a missing term's Related entries count as its closest evidence.
 type Entry struct {
 	Term      string   // canonical name, lowercase
+	Display   string   // CV-ready capitalization; empty means title-case the Term
 	Aliases   []string // case-insensitive, word-bounded matches
 	Exact     []string // case-sensitive matches for short/ambiguous forms ("Go", "IDS", "ML")
 	Languages []string // GitHub linguist language names evidencing this term
@@ -30,15 +31,15 @@ var lexicon = []Entry{
 	// Languages
 	{Term: "go", Aliases: []string{"golang"}, Exact: []string{"Go"}, Languages: []string{"Go"}},
 	{Term: "java", Aliases: []string{"java"}, Languages: []string{"Java"}},
-	{Term: "javascript", Aliases: []string{"javascript", "js"}, Languages: []string{"JavaScript"}},
-	{Term: "typescript", Aliases: []string{"typescript"}, Exact: []string{"TS"}, Languages: []string{"TypeScript"}, Related: []string{"javascript"}},
+	{Term: "javascript", Display: "JavaScript", Aliases: []string{"javascript", "js"}, Languages: []string{"JavaScript"}},
+	{Term: "typescript", Display: "TypeScript", Aliases: []string{"typescript"}, Exact: []string{"TS"}, Languages: []string{"TypeScript"}, Related: []string{"javascript"}},
 	{Term: "python", Aliases: []string{"python"}, Languages: []string{"Python", "Jupyter Notebook"}},
 	{Term: "c++", Aliases: []string{"c++", "cpp"}, Languages: []string{"C++"}},
 	{Term: "c#", Aliases: []string{"c#", "csharp", ".net"}, Languages: []string{"C#"}},
 	{Term: "rust", Aliases: []string{"rust"}, Languages: []string{"Rust"}},
 	{Term: "kotlin", Aliases: []string{"kotlin"}, Languages: []string{"Kotlin"}, Related: []string{"java"}},
-	{Term: "php", Aliases: []string{"php"}, Languages: []string{"PHP"}},
-	{Term: "sql", Aliases: []string{"sql"}, Languages: []string{"PLpgSQL", "TSQL", "SQL"}},
+	{Term: "php", Display: "PHP", Aliases: []string{"php"}, Languages: []string{"PHP"}},
+	{Term: "sql", Display: "SQL", Aliases: []string{"sql"}, Languages: []string{"PLpgSQL", "TSQL", "SQL"}},
 	{Term: "shell scripting", Aliases: []string{"shell scripting", "bash"}, Languages: []string{"Shell", "PowerShell"}, Related: []string{"linux"}},
 	{Term: "assembly", Aliases: []string{"assembly language"}, Languages: []string{"Assembly"}},
 
@@ -49,36 +50,36 @@ var lexicon = []Entry{
 	{Term: "angular", Aliases: []string{"angular"}, Related: []string{"typescript"}},
 	{Term: "node.js", Aliases: []string{"node.js", "nodejs"}, Related: []string{"javascript"}},
 	{Term: "express", Aliases: []string{"express.js", "expressjs"}, Related: []string{"node.js"}},
-	{Term: "spring", Aliases: []string{"spring boot", "springboot", "spring framework"}, Related: []string{"java"}},
+	{Term: "spring", Display: "Spring Boot", Aliases: []string{"spring boot", "springboot", "spring framework"}, Related: []string{"java"}},
 	{Term: "gin", Aliases: []string{"gin"}, Related: []string{"go"}},
 	{Term: "django", Aliases: []string{"django"}, Related: []string{"python"}},
 	{Term: "flask", Aliases: []string{"flask"}, Related: []string{"python"}},
-	{Term: "fastapi", Aliases: []string{"fastapi"}, Related: []string{"python"}},
-	{Term: "grpc", Aliases: []string{"grpc", "protobuf", "protocol buffers"}, Related: []string{"microservices"}},
-	{Term: "graphql", Aliases: []string{"graphql"}, Related: []string{"rest"}},
-	{Term: "rest", Aliases: []string{"restful", "rest api", "rest apis"}, Exact: []string{"REST"}, Generic: true},
-	{Term: "websocket", Aliases: []string{"websocket", "websockets", "socket.io"}},
+	{Term: "fastapi", Display: "FastAPI", Aliases: []string{"fastapi"}, Related: []string{"python"}},
+	{Term: "grpc", Display: "gRPC", Aliases: []string{"grpc", "protobuf", "protocol buffers"}, Related: []string{"microservices"}},
+	{Term: "graphql", Display: "GraphQL", Aliases: []string{"graphql"}, Related: []string{"rest"}},
+	{Term: "rest", Display: "REST APIs", Aliases: []string{"restful", "rest api", "rest apis"}, Exact: []string{"REST"}, Generic: true},
+	{Term: "websocket", Display: "WebSockets", Aliases: []string{"websocket", "websockets", "socket.io"}},
 	{Term: "microservices", Aliases: []string{"microservice", "microservices", "micro-services"}, Related: []string{"docker", "grpc"}},
-	{Term: "tailwind", Aliases: []string{"tailwind", "tailwindcss"}, Related: []string{"react"}},
+	{Term: "tailwind", Display: "Tailwind CSS", Aliases: []string{"tailwind", "tailwindcss"}, Related: []string{"react"}},
 
 	// Data stores & messaging
-	{Term: "mysql", Aliases: []string{"mysql", "mariadb"}, Related: []string{"sql", "postgresql"}},
-	{Term: "postgresql", Aliases: []string{"postgresql", "postgres"}, Related: []string{"sql", "mysql"}},
-	{Term: "mongodb", Aliases: []string{"mongodb", "mongo"}},
+	{Term: "mysql", Display: "MySQL", Aliases: []string{"mysql", "mariadb"}, Related: []string{"sql", "postgresql"}},
+	{Term: "postgresql", Display: "PostgreSQL", Aliases: []string{"postgresql", "postgres"}, Related: []string{"sql", "mysql"}},
+	{Term: "mongodb", Display: "MongoDB", Aliases: []string{"mongodb", "mongo"}},
 	{Term: "redis", Aliases: []string{"redis"}},
-	{Term: "sqlite", Aliases: []string{"sqlite"}, Related: []string{"sql"}},
+	{Term: "sqlite", Display: "SQLite", Aliases: []string{"sqlite"}, Related: []string{"sql"}},
 	{Term: "kafka", Aliases: []string{"kafka"}, Related: []string{"rabbitmq"}},
-	{Term: "rabbitmq", Aliases: []string{"rabbitmq"}, Related: []string{"kafka"}},
+	{Term: "rabbitmq", Display: "RabbitMQ", Aliases: []string{"rabbitmq"}, Related: []string{"kafka"}},
 	{Term: "elasticsearch", Aliases: []string{"elasticsearch", "opensearch"}},
 
 	// Infrastructure & tooling
 	{Term: "docker", Aliases: []string{"docker", "dockerfile", "containerization", "containerized", "containers"}, Languages: []string{"Dockerfile"}},
 	{Term: "kubernetes", Aliases: []string{"kubernetes", "k8s"}, Related: []string{"docker"}},
-	{Term: "aws", Aliases: []string{"amazon web services", "ec2", "s3"}, Exact: []string{"AWS"}, Related: []string{"docker", "linux"}},
-	{Term: "gcp", Aliases: []string{"google cloud"}, Exact: []string{"GCP"}, Related: []string{"docker"}},
+	{Term: "aws", Display: "AWS", Aliases: []string{"amazon web services", "ec2", "s3"}, Exact: []string{"AWS"}, Related: []string{"docker", "linux"}},
+	{Term: "gcp", Display: "GCP", Aliases: []string{"google cloud"}, Exact: []string{"GCP"}, Related: []string{"docker"}},
 	{Term: "azure", Aliases: []string{"azure"}, Related: []string{"docker"}},
 	{Term: "terraform", Aliases: []string{"terraform"}, Related: []string{"ci/cd"}},
-	{Term: "ci/cd", Aliases: []string{"ci/cd", "cicd", "continuous integration", "continuous delivery", "continuous deployment", "github actions", "jenkins", "gitlab ci"}, Related: []string{"docker", "git"}},
+	{Term: "ci/cd", Display: "CI/CD", Aliases: []string{"ci/cd", "cicd", "continuous integration", "continuous delivery", "continuous deployment", "github actions", "jenkins", "gitlab ci"}, Related: []string{"docker", "git"}},
 	{Term: "linux", Aliases: []string{"linux", "ubuntu", "unix"}},
 	{Term: "git", Aliases: []string{"git", "version control"}},
 	{Term: "nginx", Aliases: []string{"nginx"}},
@@ -87,28 +88,45 @@ var lexicon = []Entry{
 	{Term: "observability", Aliases: []string{"observability", "monitoring", "prometheus", "grafana", "influxdb", "opentelemetry"}},
 
 	// Practices & domains
-	{Term: "authentication", Aliases: []string{"authentication", "authorization", "jwt", "oauth", "oauth2", "rbac", "access control"}},
+	{Term: "authentication", Display: "Authentication (JWT/OAuth)", Aliases: []string{"authentication", "authorization", "jwt", "oauth", "oauth2", "rbac", "access control"}},
 	{Term: "security", Aliases: []string{"security", "cybersecurity", "penetration testing", "secure coding"}},
 	{Term: "intrusion detection", Aliases: []string{"intrusion detection", "snort"}, Exact: []string{"IDS"}, Related: []string{"security", "networking"}},
-	{Term: "ddos", Aliases: []string{"ddos", "denial of service"}, Related: []string{"security", "networking"}},
-	{Term: "networking", Aliases: []string{"tcp/ip", "tcp", "udp", "network programming", "networking"}},
+	{Term: "ddos", Display: "DDoS analysis", Aliases: []string{"ddos", "denial of service"}, Related: []string{"security", "networking"}},
+	{Term: "networking", Display: "Networking (TCP/IP)", Aliases: []string{"tcp/ip", "tcp", "udp", "network programming", "networking"}},
 	// "bpf" is an alias because kernel-side code names itself that way
 	// (bpf/xdp_prog.c, vmlinux.h) even where the prose says eBPF.
-	{Term: "ebpf", Aliases: []string{"ebpf", "xdp", "bpf"}, Related: []string{"networking", "linux", "security"}},
+	{Term: "ebpf", Display: "eBPF", Aliases: []string{"ebpf", "xdp", "bpf"}, Related: []string{"networking", "linux", "security"}},
 	{Term: "machine learning", Aliases: []string{"machine learning", "deep learning", "neural network", "neural networks"}, Exact: []string{"ML"}, Related: []string{"python"}},
-	{Term: "pytorch", Aliases: []string{"pytorch"}, Related: []string{"python", "machine learning"}},
-	{Term: "tensorflow", Aliases: []string{"tensorflow", "keras"}, Related: []string{"python", "machine learning"}},
-	{Term: "pandas", Aliases: []string{"pandas", "numpy"}, Related: []string{"python"}},
+	{Term: "pytorch", Display: "PyTorch", Aliases: []string{"pytorch"}, Related: []string{"python", "machine learning"}},
+	{Term: "tensorflow", Display: "TensorFlow", Aliases: []string{"tensorflow", "keras"}, Related: []string{"python", "machine learning"}},
+	{Term: "pandas", Display: "Pandas/NumPy", Aliases: []string{"pandas", "numpy"}, Related: []string{"python"}},
 	{Term: "agile", Aliases: []string{"agile", "scrum", "kanban"}, Generic: true},
 	{Term: "testing", Aliases: []string{"unit testing", "integration testing", "test-driven", "tdd"}, Generic: true},
-	{Term: "oop", Aliases: []string{"oop", "object-oriented"}, Generic: true},
+	{Term: "oop", Display: "OOP", Aliases: []string{"oop", "object-oriented"}, Generic: true},
 	{Term: "distributed systems", Aliases: []string{"distributed systems", "distributed system"}, Related: []string{"microservices"}},
 }
 
 // Hit is one JD keyword: a lexicon term found in the Job Description text.
+// Display travels with Term so the lexicon stays the single source of a
+// technology's name — nothing downstream has to keep its own capitalization
+// table in step with this one.
 type Hit struct {
-	Term  string `json:"term"`
-	Count int    `json:"count"`
+	Term    string `json:"term"`
+	Display string `json:"display"`
+	Count   int    `json:"count"`
+}
+
+// DisplayName renders a canonical term the way it should appear to a reader
+// ("grpc" → "gRPC"). Terms with no explicit Display are title-cased, which is
+// right for the majority ("docker" → "Docker").
+func DisplayName(term string) string {
+	if e := entryFor(term); e != nil && e.Display != "" {
+		return e.Display
+	}
+	if term == "" {
+		return ""
+	}
+	return strings.ToUpper(term[:1]) + term[1:]
 }
 
 // ExtractKeywords returns the lexicon terms present in the JD, in lexicon
@@ -122,7 +140,7 @@ func ExtractKeywords(text string) []Hit {
 			n += len(re.FindAllStringIndex(text, -1))
 		}
 		if n > 0 {
-			hits = append(hits, Hit{Term: m.term, Count: n})
+			hits = append(hits, Hit{Term: m.term, Display: DisplayName(m.term), Count: n})
 		}
 	}
 	return hits

@@ -39,8 +39,16 @@ commit date range. The sole source of truth for that repo's Project Bullets.
 **Evidence Citation**:
 The specific file(s) in a Featured Repo that justify one Project Bullet. Every
 bullet carries at least one citation; a bullet whose citations can't be found
-in the Evidence Pack is discarded, never shown.
+in the Evidence Pack is dropped, never shown.
 _Avoid_: source, reference
+
+**Dropped Bullet**:
+A generated Project Bullet the validator refused: its citations don't exist in
+the Evidence Pack, it names a technology the repo can't evidence, or — for the
+Tailored Summary — it claims something no public repository could ever prove.
+Dropped Bullets are shown to the Job Seeker with the reason, because seeing
+what was refused is how you trust what was kept. They are never part of the CV.
+_Avoid_: rejected, discarded, filtered, failed bullet
 
 **Project Entry**:
 One project's block in the CV's Projects section: name, date range (from the
@@ -75,6 +83,16 @@ the same validation as Project Bullets. The Job Seeker may edit the wording
 afterward; it is never persisted across runs, because a summary tailored to
 one JD is wrong for the next.
 _Avoid_: objective, bio, about me
+
+**Evidenced Skills**:
+The CV's Skills line: the JD's own requirements that the Featured Repos can
+actually evidence, named the way a reader expects to see them. Derived from
+Repo Ranking rather than written by the model, so it can only ever name
+technologies the evidence already supports — and only strong evidence counts, a
+language GitHub merely traces in a repo does not earn a skill. Because it is
+drawn from the JD, a technology the posting never mentions won't appear here
+even if the Job Seeker uses it daily.
+_Avoid_: keywords, tech stack, competencies
 
 **Gap Report**:
 A companion output — never part of the CV text — listing JD requirements for

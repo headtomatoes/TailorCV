@@ -221,8 +221,8 @@ func (s *server) handleGenerate(c *gin.Context) {
 		s.recorder.WriteMeta(demo.Meta{User: user, JD: jd, Provider: s.provider})
 	}
 
-	featured := selectFeatured(res.Repos, req.Repos, req.MaxRepos)
-	if len(featured) == 0 {
+	chosen := chooseRepos(res.Repos, req.Repos, req.MaxRepos)
+	if len(chosen) == 0 {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{
 			"error":    "no repos matched the JD (or the requested repos were not found)",
 			"keywords": res.Keywords,
@@ -230,10 +230,15 @@ func (s *server) handleGenerate(c *gin.Context) {
 		return
 	}
 
+	// A repo is only Featured once it becomes a Project Entry (CONTEXT.md), so
+	// the two outputs derived from evidence — Evidenced Skills and the Gap
+	// Report — are computed over what the CV actually shows, never over a repo
+	// that dropped out along the way.
 	var entries []*llm.Entry
 	var packs []*evidence.Pack
+	var featured []rank.RepoScore
 	var failures []repoFailure
-	for _, rs := range featured {
+	for _, rs := range chosen {
 		if err := ctx.Err(); err != nil {
 			failures = append(failures, repoFailure{rs.Repo.Name, "evidence", err.Error()})
 			continue
@@ -256,10 +261,11 @@ func (s *server) handleGenerate(c *gin.Context) {
 		}
 		entries = append(entries, entry)
 		packs = append(packs, pack)
+		featured = append(featured, rs)
 	}
 	if len(entries) == 0 {
 		c.JSON(http.StatusBadGateway, gin.H{
-			"error":    "every featured repo failed to produce a Project Entry",
+			"error":    "every chosen repo failed to produce a Project Entry",
 			"failures": failures,
 			"keywords": res.Keywords,
 		})
@@ -287,6 +293,7 @@ func (s *server) handleGenerate(c *gin.Context) {
 		"summary_dropped": summaryDropped,
 		"entries":         entries,
 		"failures":        failures,
+		"skills":          rank.EvidencedSkills(featured),
 		"gaps":            gaps,
 		"keywords":        res.Keywords,
 		"provider":        s.provider,
@@ -314,10 +321,11 @@ func (s *server) inputs(user, jd string) (string, string) {
 	return user, jd
 }
 
-// selectFeatured picks the Featured Repos: the explicit override list when
-// given (any score accepted — the Job Seeker outranks the heuristic),
-// otherwise the top maxRepos with a non-zero score.
-func selectFeatured(scores []rank.RepoScore, override []string, maxRepos int) []rank.RepoScore {
+// chooseRepos picks the repos to attempt featuring: the explicit override list
+// when given (any score accepted — the Job Seeker outranks the heuristic),
+// otherwise the top maxRepos with a non-zero score. They only become Featured
+// Repos once they produce a Project Entry.
+func chooseRepos(scores []rank.RepoScore, override []string, maxRepos int) []rank.RepoScore {
 	if len(override) > 0 {
 		want := map[string]bool{}
 		for _, name := range override {

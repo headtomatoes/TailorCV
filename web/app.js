@@ -262,7 +262,7 @@ $("generate-btn").addEventListener("click", async () => {
       repos,
     });
     status.textContent = `Done in ${Math.round((Date.now() - t0) / 1000)}s via ${lastGen.provider}.`;
-    renderResults(repos);
+    renderResults();
   } catch (err) {
     status.className = "status error";
     status.textContent = err.message;
@@ -274,9 +274,9 @@ $("generate-btn").addEventListener("click", async () => {
 
 // ── Results ────────────────────────────────────────────────────────
 
-function renderResults(selectedRepos) {
+function renderResults() {
   $("results").hidden = false;
-  renderCV(selectedRepos);
+  renderCV();
   $("markdown-out").textContent = lastGen.markdown;
   renderFailures();
   renderDropped();
@@ -284,23 +284,17 @@ function renderResults(selectedRepos) {
   $("results").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function renderCV(selectedRepos) {
+function renderCV() {
   // Tailored Summary: regenerated each run, editable but deliberately not
   // persisted — a summary tailored to one JD is wrong for the next.
   $("cv-summary").textContent = lastGen.summary || "";
   $("cv-summary-section").style.display = lastGen.summary ? "" : "none";
 
-  // Skills: JD keywords evidenced in the selected repos with high-confidence
-  // sources (>= README level). Trace-language matches don't earn a skill.
-  const picked = new Set(selectedRepos.map((r) => r.toLowerCase()));
-  const skills = [];
-  for (const rs of lastRank ? lastRank.repos : []) {
-    if (!picked.has(rs.repo.name.toLowerCase())) continue;
-    for (const m of rs.matched || []) {
-      if (m.confidence >= 0.7 && !skills.includes(m.term)) skills.push(m.term);
-    }
-  }
-  $("cv-skills").textContent = skills.map(displayName).join(", ");
+  // Evidenced Skills are derived server-side from the Featured Repos' ranking
+  // matches (docs/adr/0005) and arrive already spelled by the lexicon, so the
+  // browser neither decides what counts as a skill nor how it is capitalized.
+  const skills = lastGen.skills || [];
+  $("cv-skills").textContent = skills.join(", ");
   $("cv-skills-section").style.display = skills.length ? "" : "none";
 
   const wrap = $("cv-projects");

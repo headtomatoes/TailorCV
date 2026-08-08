@@ -5,6 +5,7 @@ package rank
 // adjacent evidence" a Gap Report shows instead of tempting exaggeration.
 type Gap struct {
 	Term     string  `json:"term"`
+	Display  string  `json:"display"`
 	Adjacent []Match `json:"adjacent,omitempty"`
 }
 
@@ -26,7 +27,7 @@ func Gaps(keywords []Hit, featured []RepoScore) []Gap {
 		if _, ok := best[h.Term]; ok {
 			continue
 		}
-		g := Gap{Term: h.Term}
+		g := Gap{Term: h.Term, Display: DisplayName(h.Term)}
 		if e := entryFor(h.Term); e != nil {
 			for _, rel := range e.Related {
 				if m, ok := best[rel]; ok {

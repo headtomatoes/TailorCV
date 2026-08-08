@@ -214,6 +214,34 @@ func TestGenerateDegradesPerRepo(t *testing.T) {
 	}
 }
 
+// A repo only becomes Featured by producing a Project Entry, so a repo that
+// dropped out must not put its technologies on the Skills line — the CV would
+// be claiming skills from work it never shows.
+func TestGenerateSkillsExcludeReposThatProducedNothing(t *testing.T) {
+	withMatch := func(name string, term string) rank.RepoScore {
+		rs := scored(name, 0.9)
+		rs.Matched = []rank.Match{{Term: term, Repo: name, Confidence: 1.0}}
+		return rs
+	}
+	ts := newTestServer(&server{
+		ranker: stubRanker{res: &rank.Result{
+			Repos: []rank.RepoScore{withMatch("good", "go"), withMatch("broken", "kubernetes")},
+		}},
+		packs:  stubPacks{broken: map[string]bool{"broken": true}},
+		writer: stubWriter{},
+	})
+	defer ts.Close()
+
+	status, body := postJSON(t, ts.URL+"/api/generate", map[string]any{"user": "seeker", "jd": "go"})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body: %v)", status, body)
+	}
+	skills, _ := body["skills"].([]any)
+	if len(skills) != 1 || skills[0] != "Go" {
+		t.Fatalf("skills = %v, want exactly [Go] — the failed repo must not contribute", skills)
+	}
+}
+
 func TestGenerateAllReposFail(t *testing.T) {
 	ts := newTestServer(&server{
 		ranker: stubRanker{res: &rank.Result{Repos: []rank.RepoScore{scored("a", 0.9), scored("b", 0.8)}}},
@@ -272,7 +300,7 @@ func TestGenerateHonoursRepoOverride(t *testing.T) {
 	}
 }
 
-func TestSelectFeatured(t *testing.T) {
+func TestChooseRepos(t *testing.T) {
 	scores := []rank.RepoScore{scored("alpha", 0.9), scored("beta", 0.5), scored("gamma", 0.1), scored("delta", 0)}
 
 	tests := []struct {
@@ -291,7 +319,7 @@ func TestSelectFeatured(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := selectFeatured(scores, tc.override, tc.maxRepos)
+			got := chooseRepos(scores, tc.override, tc.maxRepos)
 			names := make([]string, len(got))
 			for i, rs := range got {
 				names[i] = rs.Repo.Name
@@ -418,7 +446,7 @@ func TestRecordThenReplayReproducesTheRun(t *testing.T) {
 		t.Fatalf("replayed run: status = %d (body: %v)", status, replayed)
 	}
 
-	for _, field := range []string{"markdown", "summary", "entries", "gaps", "keywords"} {
+	for _, field := range []string{"markdown", "summary", "entries", "skills", "gaps", "keywords"} {
 		want, _ := json.Marshal(recorded[field])
 		got, _ := json.Marshal(replayed[field])
 		if string(want) != string(got) {
