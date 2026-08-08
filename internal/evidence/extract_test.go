@@ -61,16 +61,16 @@ func newFake() *fakeGH {
 		sha:   "abc123",
 		langs: map[string]int64{"Go": 52341},
 		files: map[string]string{
-			"README.md":                 "# MangaHub\nA distributed system.",
-			"go.mod":                    "module mangahub\n\nrequire google.golang.org/grpc v1.60.0",
-			"go.sum":                    "checksums...",
-			"Dockerfile":                "FROM golang:1.25 AS build\nFROM scratch",
-			".github/workflows/ci.yml":  "name: ci\non: push",
-			"Makefile":                  "build:\n\tgo build ./...",
-			"internal/auth/jwt.go":      "package auth",
+			"README.md":                  "# MangaHub\nA distributed system.",
+			"go.mod":                     "module mangahub\n\nrequire google.golang.org/grpc v1.60.0",
+			"go.sum":                     "checksums...",
+			"Dockerfile":                 "FROM golang:1.25 AS build\nFROM scratch",
+			".github/workflows/ci.yml":   "name: ci\non: push",
+			"Makefile":                   "build:\n\tgo build ./...",
+			"internal/auth/jwt.go":       "package auth",
 			"node_modules/left-pad/x.js": "junk",
-			"web/package.json":          `{"name":"web"}`,
-			"web/package-lock.json":     "{}",
+			"web/package.json":           `{"name":"web"}`,
+			"web/package-lock.json":      "{}",
 		},
 	}
 }
@@ -123,6 +123,36 @@ func TestBuildFiltersTreeNoiseButKeepsSource(t *testing.T) {
 	}
 	if !p.HasFile("go.sum") {
 		t.Error("lockfiles stay in the tree, they are only excluded from curation")
+	}
+}
+
+// A committed virtualenv is thousands of files of someone else's code. Left in,
+// it crowds real source out of the tree cap and poisons the pack — observed on
+// a real repo where ml/venv was 7,375 of 7,465 files.
+func TestBuildFiltersVendoredEnvironments(t *testing.T) {
+	f := newFake()
+	f.files["ml/venv/lib/python3.12/site-packages/pip/__init__.py"] = "vendored"
+	f.files["ml/venv/pyvenv.cfg"] = "home = /usr"
+	f.files[".venv/lib/site-packages/numpy/core.py"] = "vendored"
+	f.files["ml/train.py"] = "import xgboost"
+	f.files["env/config.yaml"] = "real: config"
+
+	p := build(t, f, nil)
+
+	for _, noise := range []string{
+		"ml/venv/lib/python3.12/site-packages/pip/__init__.py",
+		"ml/venv/pyvenv.cfg",
+		".venv/lib/site-packages/numpy/core.py",
+	} {
+		if p.HasFile(noise) {
+			t.Errorf("%q must be filtered from the tree", noise)
+		}
+	}
+	if !p.HasFile("ml/train.py") {
+		t.Error("real source next to a venv must survive")
+	}
+	if !p.HasFile("env/config.yaml") {
+		t.Error(`"env/" is not a venv marker — real config directories must survive`)
 	}
 }
 

@@ -129,6 +129,12 @@ var noiseDirs = []string{
 	"node_modules/", "vendor/", "dist/", "build/", "target/", "out/",
 	".git/", ".idea/", ".vscode/", "__pycache__/", "coverage/", "bin/", "obj/",
 	".next/", ".nuxt/",
+	// Python virtualenvs and tool caches. A committed venv is the same thing
+	// as a committed node_modules — thousands of files of someone else's code
+	// — and it is common enough in ML repos to drown a pack on its own.
+	// ("env/" is deliberately absent: too many repos use it for real config.)
+	"venv/", ".venv/", "site-packages/", ".tox/",
+	".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".terraform/",
 }
 
 // lockfiles are honest files but pure noise for CV purposes; excluded from
