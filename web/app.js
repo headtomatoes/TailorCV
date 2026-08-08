@@ -182,7 +182,7 @@ function renderRepoPanel(user) {
   if (kw.length === 0) {
     kwEl.innerHTML = "<b>No recognizable tech keywords in this JD.</b> Ranking degrades to zero scores — paste a fuller job description.";
   } else {
-    kwEl.innerHTML = "JD keywords: <b>" + esc(kw.map((h) => h.term).join(", ")) + "</b>";
+    kwEl.innerHTML = "JD requirements: <b>" + esc(kw.map((h) => h.display || h.term).join(", ")) + "</b>";
   }
 
   const list = $("repo-list");
@@ -209,7 +209,7 @@ function renderRepoPanel(user) {
 
     const terms = document.createElement("div");
     terms.className = "repo-terms";
-    terms.textContent = (rs.matched || []).map((m) => m.term).join(", ") || "no JD keywords evidenced";
+    terms.textContent = (rs.matched || []).map((m) => termDisplay(m.term)).join(", ") || "nothing in the JD evidenced";
     meta.append(terms);
 
     const sub = document.createElement("div");
@@ -225,7 +225,7 @@ function renderRepoPanel(user) {
 
   const gaps = lastRank.gaps_preview || [];
   $("gap-preview").textContent = gaps.length
-    ? "No evidence yet for: " + gaps.map((g) => g.term).join(", ") + " (details after generation)"
+    ? "No evidence yet for: " + gaps.map((g) => g.display || g.term).join(", ") + " (full Gap Report after generating)"
     : "";
 
   $("repo-panel").hidden = false;
@@ -277,35 +277,59 @@ $("generate-btn").addEventListener("click", async () => {
 function renderResults() {
   $("results").hidden = false;
   renderCV();
-  $("markdown-out").textContent = lastGen.markdown;
   renderFailures();
   renderDropped();
   renderGaps();
+  enterResultStage();
   $("results").scrollIntoView({ behavior: "smooth", block: "start" });
 }
+
+// Once there are results the controls have nothing left to say, so they fold
+// into a one-line summary and the width goes to the CV and its evidence.
+function enterResultStage() {
+  const jd = $("jd").value.trim();
+  $("run-user").textContent = $("user").value.trim();
+  $("run-jd").textContent = jd.split("\n").find((l) => l.trim()) || "";
+  $("run-jd").title = jd;
+  $("run-provider").textContent = lastGen.provider || "";
+  $("run-bar").hidden = false;
+  document.body.dataset.stage = "results";
+}
+
+$("edit-inputs-btn").addEventListener("click", () => {
+  document.body.dataset.stage = "input";
+  $("run-bar").hidden = true;
+  $("controls").scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 function renderCV() {
   // Tailored Summary: regenerated each run, editable but deliberately not
   // persisted — a summary tailored to one JD is wrong for the next.
   $("cv-summary").textContent = lastGen.summary || "";
-  $("cv-summary-section").style.display = lastGen.summary ? "" : "none";
+  $("cv-summary-section").hidden = !lastGen.summary;
 
   // Evidenced Skills are derived server-side from the Featured Repos' ranking
   // matches (docs/adr/0005) and arrive already spelled by the lexicon, so the
   // browser neither decides what counts as a skill nor how it is capitalized.
   const skills = lastGen.skills || [];
   $("cv-skills").textContent = skills.join(", ");
-  $("cv-skills-section").style.display = skills.length ? "" : "none";
+  $("cv-skills-section").hidden = skills.length === 0;
 
+  // Each Project Bullet is emitted with its Evidence Citations as siblings:
+  // the wrappers are display:contents, so the bullet lands in the paper column
+  // and its citations in the rail, on the same grid row (see style.css).
   const wrap = $("cv-projects");
   wrap.textContent = "";
+  let shown = 0;
   for (const e of lastGen.entries || []) {
     if (!e.bullets || e.bullets.length === 0) continue;
-    const div = document.createElement("div");
-    div.className = "cv-entry";
+    shown++;
+
+    const project = document.createElement("div");
+    project.className = "cv-project";
 
     const head = document.createElement("div");
-    head.className = "cv-entry-head";
+    head.className = "cv-project-head";
     const name = document.createElement("span");
     name.className = "cv-entry-name";
     name.textContent = e.repo_name;
@@ -313,29 +337,49 @@ function renderCV() {
     dates.className = "cv-entry-dates";
     dates.textContent = fmtDate(e.start) + " – " + fmtDate(e.end);
     head.append(name, dates);
-    div.append(head);
+    project.append(head);
 
     if (e.html_url) {
       const p = document.createElement("p");
-      p.className = "cv-entry-link";
+      p.className = "cv-project-link";
       const a = document.createElement("a");
       a.href = e.html_url;
       a.textContent = e.html_url.replace(/^https?:\/\//, "");
       p.append(a);
-      div.append(p);
+      project.append(p);
     }
 
     const ul = document.createElement("ul");
+    ul.className = "cv-bullets";
+    ul.setAttribute("role", "list");
     for (const b of e.bullets) {
       const li = document.createElement("li");
-      li.textContent = b.text;
+      li.setAttribute("role", "listitem");
+
+      const text = document.createElement("p");
+      text.className = "cv-bullet";
+      text.textContent = b.text;
+
+      const cites = document.createElement("div");
+      cites.className = "cv-cites";
+      for (const c of b.citations || []) {
+        const span = document.createElement("span");
+        span.textContent = c;
+        cites.append(span);
+      }
+
+      li.append(text, cites);
       ul.append(li);
     }
-    div.append(ul);
-    wrap.append(div);
+    project.append(ul);
+    wrap.append(project);
   }
+  $("cv-projects-heading").hidden = shown === 0;
 }
 
+// Dropped Bullets: generated, then refused. Grouped by what they were written
+// about, with the validator's reason, because seeing what was refused is how
+// you come to trust what was kept.
 function renderDropped() {
   const wrap = $("dropped-out");
   wrap.textContent = "";
@@ -350,8 +394,8 @@ function renderDropped() {
     total += g.dropped.length;
 
     const sec = document.createElement("div");
-    sec.className = "dropped-repo";
-    const h = document.createElement("h3");
+    sec.className = "dropped-group";
+    const h = document.createElement("h4");
     h.textContent = g.title;
     sec.append(h);
 
@@ -367,82 +411,76 @@ function renderDropped() {
     wrap.append(sec);
   }
   if (total === 0) {
-    wrap.innerHTML = '<p class="empty-note">Nothing was dropped — every generated bullet passed validation.</p>';
+    const p = document.createElement("p");
+    p.className = "empty-note";
+    p.textContent = "Nothing dropped — every generated bullet passed validation.";
+    wrap.append(p);
   }
-  $("dropped-count").textContent = total || "";
+  $("dropped-count").textContent = total ? "(" + total + ")" : "";
+  $("dropped-block").hidden = false;
 }
 
-// A Featured Repo that produced nothing is a different failure from a rejected
-// bullet: nothing was judged dishonest, the repo just never got that far. The
-// rest of the run still stands, so say which repo dropped out and why.
+// A repo that produced nothing is a different failure from a Dropped Bullet:
+// nothing was judged dishonest, the repo just never got that far. It never
+// became a Featured Repo, so it contributes no skills and hides no gap.
 function renderFailures() {
-  const wrap = $("failures-out");
-  wrap.textContent = "";
+  const ul = $("failures-out");
+  ul.textContent = "";
   const failures = lastGen.failures || [];
+  $("failures-block").hidden = failures.length === 0;
   if (failures.length === 0) return;
 
-  const p = document.createElement("p");
-  p.className = "pane-intro failures-intro";
-  p.textContent =
-    `${failures.length} featured repo${failures.length > 1 ? "s" : ""} produced no Project Entry. ` +
-    "The CV above is everything that did succeed.";
-  wrap.append(p);
+  $("failures-note").textContent =
+    `${failures.length} chosen repo${failures.length > 1 ? "s" : ""} never became a Project Entry. ` +
+    "Everything else in the run still stands.";
 
-  const ul = document.createElement("ul");
-  ul.className = "failure-list";
   for (const f of failures) {
     const li = document.createElement("li");
-    const b = document.createElement("b");
-    b.textContent = f.repo;
-    const reason = document.createElement("span");
-    reason.className = "dropped-reason";
-    reason.textContent = f.stage;
-    li.append(b, document.createTextNode(" "), reason, document.createTextNode(f.error));
+    const term = document.createElement("span");
+    term.className = "rail-term";
+    term.textContent = f.repo;
+    const sub = document.createElement("span");
+    sub.className = "rail-sub";
+    sub.textContent = f.stage + " — " + f.error;
+    li.append(term, sub);
     ul.append(li);
   }
-  wrap.append(ul);
 }
 
 function renderGaps() {
   const ul = $("gaps-out");
   ul.textContent = "";
   const gaps = lastGen.gaps || [];
+  $("gaps-count").textContent = gaps.length ? "(" + gaps.length + ")" : "";
+  $("gaps-block").hidden = false;
+
   if (gaps.length === 0) {
     const li = document.createElement("li");
     li.className = "empty-note";
-    li.textContent = "No gaps — every JD keyword has evidence in the featured repos.";
+    li.textContent = "No gaps — every JD requirement is evidenced.";
     ul.append(li);
     return;
   }
   for (const g of gaps) {
     const li = document.createElement("li");
-    const b = document.createElement("b");
-    b.textContent = displayName(g.term);
-    li.append(b);
-    const adj = (g.adjacent || []).map((m) => `${m.term} (in ${m.repo})`).join(", ");
-    const span = document.createElement("span");
-    span.className = "adjacent";
-    span.textContent = adj ? ` — no direct evidence; closest adjacent: ${adj}` : " — no evidence found";
-    li.append(span);
+    const term = document.createElement("span");
+    term.className = "rail-term";
+    term.textContent = g.display || g.term;
+    const sub = document.createElement("span");
+    sub.className = "rail-sub";
+    const adj = (g.adjacent || []).map((m) => `${termDisplay(m.term)} in ${m.repo}`).join(", ");
+    sub.textContent = adj ? "closest evidence: " + adj : "no evidence found";
+    li.append(term, sub);
     ul.append(li);
   }
 }
 
-// ── Tabs, copy, PDF ────────────────────────────────────────────────
-
-$("tabs").addEventListener("click", (e) => {
-  const btn = e.target.closest(".tab");
-  if (!btn) return;
-  for (const t of document.querySelectorAll(".tab")) t.classList.toggle("active", t === btn);
-  for (const p of document.querySelectorAll(".tab-pane")) {
-    p.classList.toggle("active", p.id === "pane-" + btn.dataset.tab);
-  }
-});
+// ── Copy, PDF ──────────────────────────────────────────────────────
 
 $("copy-btn").addEventListener("click", async () => {
-  await navigator.clipboard.writeText($("markdown-out").textContent);
-  $("copy-btn").textContent = "Copied!";
-  setTimeout(() => { $("copy-btn").textContent = "Copy"; }, 1500);
+  await navigator.clipboard.writeText(lastGen ? lastGen.markdown : "");
+  $("copy-btn").textContent = "Copied";
+  setTimeout(() => { $("copy-btn").textContent = "Copy Markdown"; }, 1500);
 });
 
 // "Download PDF" = the browser's print dialog with a print stylesheet that
@@ -500,31 +538,15 @@ function esc(s) {
   return div.innerHTML;
 }
 
-// Canonical lexicon terms → CV-ready capitalization.
-const DISPLAY = {
-  "go": "Go", "java": "Java", "javascript": "JavaScript", "typescript": "TypeScript",
-  "python": "Python", "c++": "C++", "c#": "C#", "rust": "Rust", "kotlin": "Kotlin",
-  "php": "PHP", "sql": "SQL", "shell scripting": "Shell scripting", "assembly": "Assembly",
-  "react": "React", "next.js": "Next.js", "vue": "Vue", "angular": "Angular",
-  "node.js": "Node.js", "express": "Express", "spring": "Spring Boot", "gin": "Gin",
-  "django": "Django", "flask": "Flask", "fastapi": "FastAPI", "grpc": "gRPC",
-  "graphql": "GraphQL", "rest": "REST APIs", "websocket": "WebSockets",
-  "microservices": "Microservices", "tailwind": "Tailwind CSS",
-  "mysql": "MySQL", "postgresql": "PostgreSQL", "mongodb": "MongoDB", "redis": "Redis",
-  "sqlite": "SQLite", "kafka": "Kafka", "rabbitmq": "RabbitMQ", "elasticsearch": "Elasticsearch",
-  "docker": "Docker", "kubernetes": "Kubernetes", "aws": "AWS", "gcp": "GCP",
-  "azure": "Azure", "terraform": "Terraform", "ci/cd": "CI/CD", "linux": "Linux",
-  "git": "Git", "nginx": "Nginx",
-  "authentication": "Authentication (JWT/OAuth)", "security": "Security",
-  "intrusion detection": "Intrusion detection", "ddos": "DDoS analysis",
-  "networking": "Networking (TCP/IP)", "machine learning": "Machine learning",
-  "pytorch": "PyTorch", "tensorflow": "TensorFlow", "pandas": "Pandas/NumPy",
-  "agile": "Agile", "testing": "Testing", "oop": "OOP",
-  "distributed systems": "Distributed systems",
-};
-
-function displayName(term) {
-  return DISPLAY[term] || term.charAt(0).toUpperCase() + term.slice(1);
+// A technology is spelled by the lexicon, server-side — the browser keeps no
+// capitalization table of its own, because one that drifts puts "Ebpf" on a CV.
+// Ranking sends the display form with every JD keyword, and a repo match can
+// only ever be a JD keyword.
+function termDisplay(term) {
+  for (const h of (lastRank && lastRank.keywords) || []) {
+    if (h.term === term) return h.display || h.term;
+  }
+  return term;
 }
 
 loadProfile();

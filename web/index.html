@@ -7,31 +7,31 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body data-stage="input">
   <header class="app-header">
     <h1>TailorCV</h1>
-    <p>JD-tailored Projects section from your GitHub — every bullet backed by repo evidence.</p>
+    <p>A JD-tailored Projects section from your GitHub — every bullet backed by repo evidence, shown beside it.</p>
   </header>
 
   <!-- Shown only when the server is replaying a recorded run (-demo). -->
   <div class="demo-banner" id="demo-banner" hidden></div>
 
   <main class="layout">
-    <!-- ── Left: pipeline controls ─────────────────────────────── -->
-    <section class="controls">
+    <!-- ── Input stage: username, JD, Candidate Repos ──────────── -->
+    <section class="controls" id="controls">
       <form id="rank-form">
         <label for="user">GitHub username</label>
         <input id="user" name="user" type="text" autocomplete="off" spellcheck="false" placeholder="headtomatoes" required>
 
-        <label for="jd">Job description</label>
+        <label for="jd">Job Description</label>
         <textarea id="jd" name="jd" rows="10" placeholder="Paste the full job description here…" required></textarea>
 
-        <button type="submit" id="rank-btn">Find matching repos</button>
+        <button type="submit" id="rank-btn">Rank my repos</button>
         <p class="status" id="rank-status"></p>
       </form>
 
       <div id="repo-panel" hidden>
-        <h2>Ranked repos <span class="hint">— pick the ones to feature</span></h2>
+        <h2>Candidate Repos <span class="hint">— tick the ones to feature</span></h2>
         <p class="keywords" id="jd-keywords"></p>
         <ul class="repo-list" id="repo-list"></ul>
         <p class="gap-note" id="gap-preview"></p>
@@ -41,64 +41,72 @@
       </div>
     </section>
 
-    <!-- ── Right: results ──────────────────────────────────────── -->
+    <!-- ── Result stage: the controls fold into this ───────────── -->
+    <div class="run-bar" id="run-bar" hidden>
+      <span class="run-user" id="run-user"></span>
+      <span class="run-jd" id="run-jd"></span>
+      <span class="run-provider" id="run-provider"></span>
+      <button id="edit-inputs-btn" class="ghost" type="button">Change inputs</button>
+    </div>
+
     <section class="results" id="results" hidden>
-      <nav class="tabs" id="tabs">
-        <button class="tab active" data-tab="preview">CV preview</button>
-        <button class="tab" data-tab="markdown">Markdown</button>
-        <button class="tab" data-tab="dropped">Dropped bullets <span id="dropped-count" class="badge"></span></button>
-        <button class="tab" data-tab="gaps">Gap report</button>
-      </nav>
-
-      <div class="tab-pane active" id="pane-preview">
-        <div class="toolbar">
-          <span class="hint">Header and education are editable — click to type. They are saved locally and prefilled from your GitHub profile where possible.</span>
-          <button id="pdf-btn">Download PDF</button>
-        </div>
-
-        <div class="cv" id="cv-sheet">
-          <h1 class="cv-name" id="cv-name" contenteditable="true" data-placeholder="Your Name"></h1>
-          <p class="cv-location" id="cv-location" contenteditable="true" data-placeholder="City, Country"></p>
-          <p class="cv-contact" id="cv-contact" contenteditable="true" data-placeholder="email | phone | github.com/you | linkedin.com/in/you"></p>
-
-          <div id="cv-summary-section" style="display: none">
-            <h2 class="cv-heading">Summary</h2>
-            <p class="cv-summary" id="cv-summary" contenteditable="true"></p>
-          </div>
-
-          <div id="cv-education-section">
-            <h2 class="cv-heading">Education</h2>
-            <div id="cv-education"></div>
-            <button id="add-edu-btn" class="screen-only" type="button">+ Add school</button>
-          </div>
-
-          <div id="cv-skills-section">
-            <h2 class="cv-heading">Skills</h2>
-            <p class="cv-skills" id="cv-skills"></p>
-          </div>
-
-          <h2 class="cv-heading">Projects</h2>
-          <div id="cv-projects"></div>
-        </div>
+      <div class="toolbar">
+        <span class="hint" id="results-hint">Your Seeker Profile — header and education — is editable: click to type. It is saved in this browser only.</span>
+        <span class="toolbar-actions">
+          <button id="copy-btn" class="ghost" type="button">Copy Markdown</button>
+          <button id="pdf-btn" type="button">Download PDF</button>
+        </span>
       </div>
 
-      <div class="tab-pane" id="pane-markdown">
-        <div class="toolbar">
-          <span class="hint">Paste-ready Markdown, Gap Report included below the rule.</span>
-          <button id="copy-btn">Copy</button>
+      <!-- One grid holds both the CV sheet and the evidence rail, so every
+           Project Bullet sits on the same row as the files that justify it.
+           The rail is screen-only: printing yields the document alone. -->
+      <div class="cv" id="cv-sheet">
+        <h1 class="cv-name" id="cv-name" contenteditable="true" data-placeholder="Your Name"></h1>
+        <p class="cv-location" id="cv-location" contenteditable="true" data-placeholder="City, Country"></p>
+        <p class="cv-contact" id="cv-contact" contenteditable="true" data-placeholder="email | github.com/you | linkedin.com/in/you"></p>
+
+        <div id="cv-summary-section" hidden>
+          <h2 class="cv-heading">Summary</h2>
+          <p class="cv-summary" id="cv-summary" contenteditable="true"></p>
         </div>
-        <pre id="markdown-out"></pre>
+
+        <div id="cv-education-section">
+          <h2 class="cv-heading">Education</h2>
+          <div id="cv-education"></div>
+          <button id="add-edu-btn" class="screen-only" type="button">+ Add school</button>
+        </div>
+
+        <div id="cv-skills-section" hidden>
+          <h2 class="cv-heading">Skills</h2>
+          <p class="cv-skills" id="cv-skills"></p>
+        </div>
+
+        <h2 class="cv-heading" id="cv-projects-heading" hidden>Projects</h2>
+        <div id="cv-projects"></div>
       </div>
 
-      <div class="tab-pane" id="pane-dropped">
-        <div id="failures-out"></div>
-        <p class="pane-intro">Bullets the validator rejected, with the reason. This is the honesty check working — nothing here reached your CV.</p>
-        <div id="dropped-out"></div>
-      </div>
+      <!-- The rest of the rail: what the validator threw out, and what the JD
+           asked for that nothing could evidence. Continues the right-hand
+           column below the sheet. -->
+      <div class="rail-extras" id="rail-extras">
+        <section class="rail-block" id="failures-block" hidden>
+          <h3 class="rail-heading rail-heading-warn">Produced nothing</h3>
+          <p class="rail-note" id="failures-note"></p>
+          <ul class="rail-list" id="failures-out"></ul>
+        </section>
 
-      <div class="tab-pane" id="pane-gaps">
-        <p class="pane-intro">JD requirements with no evidence in the featured repos. Not for your CV — address these in your cover letter or interview.</p>
-        <ul id="gaps-out"></ul>
+        <section class="rail-block" id="dropped-block" hidden>
+          <h3 class="rail-heading rail-heading-drop">Dropped Bullets <span class="rail-count" id="dropped-count"></span></h3>
+          <p class="rail-note">Generated, then refused by the validator. None of this reached your CV — that is the honesty check working.</p>
+          <div id="dropped-out"></div>
+        </section>
+
+        <section class="rail-block" id="gaps-block" hidden>
+          <h3 class="rail-heading">Gap Report <span class="rail-count" id="gaps-count"></span></h3>
+          <p class="rail-note">JD requirements no Featured Repo can evidence. Not for your CV — for your cover letter or the interview.</p>
+          <ul class="rail-list" id="gaps-out"></ul>
+        </section>
       </div>
     </section>
   </main>

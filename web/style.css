@@ -1,13 +1,38 @@
-/* ── App chrome ─────────────────────────────────────────────────── */
+/* TailorCV.
+   Two voices on one screen: the Job Seeker's document (serif, paper, printed)
+   and the tool's proof about it (monospace, muted, screen-only). They are
+   never styled alike, so nothing in the rail can be mistaken for CV content. */
+
+:root {
+  --paper-w: 8.5in;
+  --paper-pad-x: 0.7in;
+  --paper-pad-y: 0.65in;
+  --rail-w: 250px;
+  --rail-gap: 30px;
+  --workspace-w: calc(var(--paper-w) + var(--rail-gap) + var(--rail-w));
+
+  --ink: #1c2530;
+  --ink-soft: #5a6b7d;
+  --ink-faint: #8a97a4;
+  --line: #d8dee5;
+  --app-bg: #eef1f4;
+  --accent: #2b5d8f;
+  --drop: #a4292e;
+  --warn: #8a5a20;
+
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", monospace;
+}
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
   font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  background: #eef1f4;
-  color: #1c2530;
+  background: var(--app-bg);
+  color: var(--ink);
 }
+
+/* ── App chrome ─────────────────────────────────────────────────── */
 
 .app-header {
   padding: 18px 28px 14px;
@@ -17,6 +42,21 @@ body {
 .app-header h1 { margin: 0; font-size: 20px; letter-spacing: 0.5px; }
 .app-header p { margin: 4px 0 0; font-size: 13px; color: #9db0c2; }
 
+.demo-banner {
+  margin: 14px 28px 0;
+  padding: 10px 14px;
+  border: 1px solid #cbd8e4;
+  border-left: 4px solid #46698c;
+  border-radius: 5px;
+  background: #eef4fa;
+  color: #33475b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* The input stage puts the controls beside the sheet, so the Seeker Profile
+   can be filled in while the model works. Once results exist the controls have
+   nothing left to say, and the width belongs to the CV and its evidence. */
 .layout {
   display: grid;
   grid-template-columns: 380px minmax(0, 1fr);
@@ -24,15 +64,14 @@ body {
   padding: 24px 28px;
   align-items: start;
 }
-@media (max-width: 980px) {
-  .layout { grid-template-columns: 1fr; }
-}
+body[data-stage="results"] .layout { grid-template-columns: minmax(0, 1fr); }
+body[data-stage="results"] #controls { display: none; }
 
-/* ── Controls column ────────────────────────────────────────────── */
+/* ── Controls ───────────────────────────────────────────────────── */
 
 .controls {
   background: #fff;
-  border: 1px solid #d8dee5;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 18px;
 }
@@ -44,7 +83,7 @@ body {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.6px;
-  color: #5a6b7d;
+  color: var(--ink-soft);
 }
 .controls label:first-child { margin-top: 0; }
 
@@ -62,6 +101,7 @@ body {
   outline: 2px solid #3b6ea5;
   outline-offset: -1px;
 }
+.controls input[readonly], .controls textarea[readonly] { background: #f4f7fa; color: var(--ink-soft); }
 
 button {
   font: inherit;
@@ -69,24 +109,30 @@ button {
   border: none;
   border-radius: 5px;
   padding: 9px 16px;
-  background: #2b5d8f;
+  background: var(--accent);
   color: #fff;
   font-weight: 600;
 }
 button:hover { background: #234c76; }
 button:disabled { background: #9db0c2; cursor: wait; }
+button.ghost {
+  background: none;
+  color: var(--accent);
+  border: 1px solid #c4ccd5;
+}
+button.ghost:hover { background: #e4ebf2; }
 #rank-btn, #generate-btn { margin-top: 14px; width: 100%; }
 
-.status { font-size: 13px; color: #5a6b7d; min-height: 1.2em; margin: 8px 0 0; }
-.status.error { color: #a4292e; }
+.status { font-size: 13px; color: var(--ink-soft); min-height: 1.2em; margin: 8px 0 0; }
+.status.error { color: var(--drop); }
 
 .hint { font-weight: 400; font-size: 12px; color: #7d8b99; }
 
 #repo-panel { margin-top: 20px; border-top: 1px solid #e2e7ec; padding-top: 14px; }
 #repo-panel h2 { font-size: 15px; margin: 0 0 6px; }
 
-.keywords { font-size: 12px; color: #5a6b7d; margin: 0 0 10px; }
-.keywords b { color: #1c2530; }
+.keywords { font-size: 12px; color: var(--ink-soft); margin: 0 0 10px; }
+.keywords b { color: var(--ink); }
 
 .repo-list { list-style: none; margin: 0; padding: 0; }
 .repo-list li {
@@ -100,43 +146,42 @@ button:disabled { background: #9db0c2; cursor: wait; }
 .repo-list input[type="checkbox"] { margin-top: 3px; }
 .repo-meta { min-width: 0; }
 .repo-name { font-weight: 600; font-size: 14px; }
-.repo-score {
-  font-size: 12px;
-  font-weight: 700;
-  color: #2b5d8f;
-  margin-left: 6px;
-}
-.repo-terms { font-size: 12px; color: #5a6b7d; margin-top: 2px; }
+.repo-score { font-size: 12px; font-weight: 700; color: var(--accent); margin-left: 6px; }
+.repo-terms { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
 .repo-sub { font-size: 11px; color: #93a1af; margin-top: 1px; }
 
-.gap-note { font-size: 12px; color: #8a6d1f; margin: 10px 0 0; }
+.gap-note { font-size: 12px; color: var(--warn); margin: 10px 0 0; }
 
-/* ── Results column ─────────────────────────────────────────────── */
+/* ── Run bar: the collapsed controls ────────────────────────────── */
 
-.tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-.tab {
-  background: #dde4ea;
-  color: #3a4a5a;
-  font-weight: 600;
+.run-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(100%, var(--workspace-w));
+  margin: 0 auto 16px;
+  padding: 9px 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   font-size: 13px;
-  padding: 8px 14px;
 }
-.tab:hover { background: #cfd8e1; }
-.tab.active { background: #16202b; color: #fff; }
-.badge {
-  display: inline-block;
-  min-width: 18px;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: #a4292e;
-  color: #fff;
-  font-size: 11px;
-  text-align: center;
+.run-user { font-weight: 700; }
+.run-jd {
+  color: var(--ink-soft);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.badge:empty { display: none; }
+.run-provider { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+.run-bar button { padding: 6px 12px; font-size: 12px; }
 
-.tab-pane { display: none; }
-.tab-pane.active { display: block; }
+/* ── Results ────────────────────────────────────────────────────── */
+
+.results { width: min(100%, var(--paper-w)); margin: 0 auto; }
+body[data-stage="results"] .results { width: min(100%, var(--workspace-w)); }
 
 .toolbar {
   display: flex;
@@ -145,84 +190,46 @@ button:disabled { background: #9db0c2; cursor: wait; }
   gap: 12px;
   margin-bottom: 12px;
 }
+.toolbar-actions { display: flex; gap: 8px; flex: none; }
 
-#markdown-out {
-  background: #16202b;
-  color: #dce6f0;
-  padding: 16px;
-  border-radius: 8px;
-  font-size: 13px;
-  line-height: 1.5;
-  overflow-x: auto;
-  white-space: pre-wrap;
-}
+/* ── The CV sheet and its evidence rail, in one grid ────────────── */
 
-.pane-intro { font-size: 13px; color: #5a6b7d; max-width: 640px; }
-
-.dropped-repo { margin-bottom: 18px; }
-.dropped-repo h3 { font-size: 14px; margin: 0 0 6px; }
-.dropped-item {
-  background: #fff;
-  border: 1px solid #e5d5d5;
-  border-left: 4px solid #a4292e;
-  border-radius: 5px;
-  padding: 10px 12px;
-  margin-bottom: 8px;
-  font-size: 13px;
-}
-.dropped-reason { font-weight: 700; color: #a4292e; display: block; margin-bottom: 3px; }
-
-#gaps-out { padding-left: 18px; font-size: 14px; }
-#gaps-out li { margin-bottom: 6px; }
-#gaps-out .adjacent { color: #5a6b7d; font-size: 13px; }
-
-.empty-note { color: #4c7a4c; font-size: 14px; }
-
-/* A repo that produced nothing: reported, but not an honesty rejection —
-   kept visually distinct from the dropped bullets below it. */
-.failures-intro { color: #8a5a20; font-weight: 600; }
-.failure-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 22px;
-  font-size: 13px;
-}
-.failure-list li {
-  background: #fff;
-  border: 1px solid #e8dcc4;
-  border-left: 4px solid #c08a2e;
-  border-radius: 5px;
-  padding: 10px 12px;
-  margin-bottom: 8px;
-}
-.failure-list .dropped-reason { color: #8a5a20; }
-
-.demo-banner {
-  margin: 0 22px 14px;
-  padding: 10px 14px;
-  border: 1px solid #cbd8e4;
-  border-left: 4px solid #46698c;
-  border-radius: 5px;
-  background: #eef4fa;
-  color: #33475b;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-/* ── The CV sheet: styled after DEMO_CV.png ─────────────────────── */
-
+/* Column 1 is the paper, column 3 the rail. Every Project Bullet and its
+   Evidence Citations are placed on the same grid row, which is why the wrapper
+   elements below run display:contents — the <li> itself must not become a
+   layout box, or the two columns could not share a row. */
 .cv {
-  background: #fff;
-  width: 100%;
-  max-width: 8.5in;
-  min-height: 9in;
-  margin: 0 auto;
-  padding: 0.65in 0.7in;
-  box-shadow: 0 2px 14px rgba(20, 30, 40, 0.18);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, var(--paper-w));
+  padding: var(--paper-pad-y) 0;
   font-family: Georgia, "Times New Roman", Times, serif;
   color: #000;
   font-size: 13.5px;
   line-height: 1.38;
+}
+body[data-stage="results"] .cv {
+  grid-template-columns: minmax(0, var(--paper-w)) var(--rail-gap) minmax(0, var(--rail-w));
+}
+
+/* The paper itself: a grid item behind column 1, spanning every row. */
+.cv::before {
+  content: "";
+  grid-column: 1;
+  grid-row: 1 / -1;
+  margin: calc(-1 * var(--paper-pad-y)) 0;
+  background: #fff;
+  box-shadow: 0 2px 14px rgba(20, 30, 40, 0.18);
+  z-index: -1;
+}
+
+.cv > *,
+.cv-project-head,
+.cv-bullet {
+  grid-column: 1;
+  padding-left: var(--paper-pad-x);
+  padding-right: var(--paper-pad-x);
 }
 
 .cv [contenteditable]:focus { outline: 1.5px dashed #3b6ea5; outline-offset: 2px; }
@@ -231,12 +238,7 @@ button:disabled { background: #9db0c2; cursor: wait; }
   color: #98a4b0;
 }
 
-.cv-name {
-  text-align: center;
-  font-size: 30px;
-  font-weight: 700;
-  margin: 0 0 2px;
-}
+.cv-name { text-align: center; font-size: 30px; font-weight: 700; margin: 0 0 2px; }
 .cv-location { text-align: center; margin: 0 0 2px; font-size: 13.5px; }
 .cv-contact { text-align: center; margin: 0 0 10px; font-size: 13px; }
 
@@ -249,16 +251,18 @@ button:disabled { background: #9db0c2; cursor: wait; }
   padding-bottom: 2px;
   margin: 16px 0 8px;
 }
+/* Headings inside a wrapper already carry the paper padding. */
+#cv-summary-section .cv-heading,
+#cv-education-section .cv-heading,
+#cv-skills-section .cv-heading { padding-left: 0; padding-right: 0; }
 
-.cv-summary { margin: 0; }
-.cv-skills { margin: 0; }
-
+.cv-summary, .cv-skills { margin: 0; }
 .cv-edu-degree { margin: 1px 0 0; }
 
 /* Screen-only education controls: never printed, quiet on screen. */
 #add-edu-btn {
   background: none;
-  color: #2b5d8f;
+  color: var(--accent);
   font-size: 12px;
   font-weight: 600;
   padding: 2px 0;
@@ -271,7 +275,7 @@ button:disabled { background: #9db0c2; cursor: wait; }
   line-height: 1;
   padding: 0 2px;
 }
-.edu-remove:hover { background: none; color: #a4292e; }
+.edu-remove:hover { background: none; color: var(--drop); }
 
 .cv-entry { margin-bottom: 12px; }
 .cv-entry-head {
@@ -282,34 +286,137 @@ button:disabled { background: #9db0c2; cursor: wait; }
 }
 .cv-entry-name { font-weight: 700; font-size: 14px; }
 .cv-entry-dates { font-weight: 700; font-size: 13px; white-space: nowrap; }
-.cv-entry-link { font-size: 12.5px; margin: 0 0 3px; }
-.cv-entry-link a { color: #1a0dab; }
-.cv-entry ul { margin: 2px 0 0; padding-left: 16px; }
-.cv-entry li { margin-bottom: 2px; }
 
-/* ── Print: the CV sheet becomes the whole page ─────────────────── */
+/* Project Entries are flattened into the grid so their bullets can align with
+   the rail. Wrappers carry no layout of their own. */
+#cv-projects, .cv-project, .cv-bullets, .cv-bullets > li { display: contents; }
+
+.cv-project-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 10px;
+  break-after: avoid;
+}
+.cv-project-link { font-size: 12.5px; margin: 0 0 3px; }
+.cv-project-link a { color: #1a0dab; }
+
+.cv-bullet {
+  position: relative;
+  margin: 0 0 3px;
+  padding-left: calc(var(--paper-pad-x) + 16px);
+}
+.cv-bullet::before {
+  content: "•";
+  position: absolute;
+  left: var(--paper-pad-x);
+}
+
+/* ── The rail: the tool's own annotation, never the document ────── */
+
+.cv-cites {
+  grid-column: 3;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+  word-break: break-all;
+  padding-top: 1px;
+}
+.cv-cites span { display: block; }
+.cv-cites span::before { content: "└ "; color: #b8c2cc; }
+
+.rail-extras {
+  margin-left: calc(var(--paper-w) + var(--rail-gap));
+  width: var(--rail-w);
+  padding-top: 26px;
+}
+.rail-block { margin-bottom: 26px; }
+.rail-heading {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin: 0 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.rail-heading-drop { color: var(--drop); }
+.rail-heading-warn { color: var(--warn); }
+.rail-count { font-weight: 400; color: var(--ink-faint); }
+.rail-note { font-size: 11.5px; line-height: 1.5; color: var(--ink-faint); margin: 0 0 10px; }
+
+.rail-list { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.rail-list li { margin-bottom: 8px; line-height: 1.45; }
+.rail-list .rail-term { font-weight: 700; }
+.rail-list .rail-sub { display: block; color: var(--ink-faint); font-size: 11.5px; }
+
+.dropped-group { margin-bottom: 12px; }
+.dropped-group h4 {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin: 0 0 5px;
+}
+.dropped-item {
+  border-left: 2px solid #e0c3c4;
+  padding: 0 0 0 8px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.dropped-reason {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--drop);
+  margin-bottom: 2px;
+}
+.empty-note { color: #4c7a4c; font-size: 12px; }
+
+/* ── Narrow screens: the rail folds under each bullet ───────────── */
+
+@media (max-width: 1150px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  body[data-stage="results"] .cv,
+  .cv { grid-template-columns: minmax(0, 1fr); }
+  .cv-cites {
+    grid-column: 1;
+    padding-left: calc(var(--paper-pad-x) + 16px);
+    padding-right: var(--paper-pad-x);
+    margin: -1px 0 6px;
+  }
+  .rail-extras { margin-left: 0; width: auto; max-width: var(--paper-w); }
+  .results, body[data-stage="results"] .results { width: 100%; }
+}
+
+/* ── Print: the document alone ──────────────────────────────────── */
 
 @page { size: letter; margin: 0.55in 0.6in; }
 
 @media print {
   body { background: #fff; }
-  /* Remove everything but the CV sheet from layout — display:none (not
-     visibility) so the hidden chrome can't produce blank trailing pages. */
-  .app-header, .controls, .tabs, .toolbar, .demo-banner { display: none !important; }
-  .tab-pane { display: none !important; }
-  #pane-preview { display: block !important; }
+  /* display:none (not visibility) so hidden chrome can't produce blank pages */
+  .app-header, .controls, .run-bar, .toolbar, .demo-banner,
+  .rail-extras, .cv-cites, .screen-only, .print-hide { display: none !important; }
   .layout { display: block; padding: 0; }
-  #cv-sheet {
+  .results, body[data-stage="results"] .results { width: 100%; }
+  body[data-stage="results"] .cv,
+  .cv {
+    grid-template-columns: minmax(0, 1fr);
     width: 100%;
-    max-width: none;
-    min-height: 0;
-    margin: 0;
     padding: 0;
-    box-shadow: none;
   }
+  .cv::before { display: none; }
+  .cv > *, .cv-project-head { padding-left: 0; padding-right: 0; }
+  .cv-bullet { padding-left: 16px; }
+  .cv-bullet::before { left: 0; }
   .cv [contenteditable]:focus { outline: none; }
   .cv [contenteditable]:empty { display: none; }
-  .cv-entry { break-inside: avoid; }
-  .screen-only { display: none !important; }
-  .print-hide { display: none !important; }
+  .cv-entry, .cv-project-head { break-inside: avoid; }
 }

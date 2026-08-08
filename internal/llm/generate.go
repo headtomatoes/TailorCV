@@ -111,7 +111,7 @@ func (g *Generator) Entry(ctx context.Context, pack *evidence.Pack, jd string, k
 		Start:    pack.CreatedAt,
 		End:      pack.PushedAt,
 		Bullets:  kept,
-		Dropped:  dropped,
+		Dropped:  dedupeDropped(dropped),
 	}, nil
 }
 
@@ -147,6 +147,23 @@ func retryPrompt(userPrompt string, dropped []DroppedBullet, need int) string {
 	}
 	fmt.Fprintf(&b, "\nWrite up to %d NEW bullets that avoid these exact problems: claim only technologies visible in the EVIDENCE FILES, cite only paths from FILE TREE, and keep file paths out of the bullet text.\n", need)
 	return b.String()
+}
+
+// dedupeDropped collapses identical rejections. The retry round re-runs the
+// same prompt, so a model that repeats itself gets rejected for the same reason
+// twice — true, but listing it twice tells the Job Seeker nothing new.
+func dedupeDropped(dropped []DroppedBullet) []DroppedBullet {
+	seen := map[string]bool{}
+	var out []DroppedBullet
+	for _, d := range dropped {
+		key := strings.ToLower(strings.TrimSpace(d.Text)) + "\x00" + d.Reason
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, d)
+	}
+	return out
 }
 
 // dropDuplicates removes retry bullets that repeat an already-kept bullet.

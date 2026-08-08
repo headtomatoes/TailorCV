@@ -47,7 +47,7 @@ func (g *Generator) Summary(ctx context.Context, packs []*evidence.Pack, entries
 			dropped = append(dropped, dropped2...)
 		}
 	}
-	return strings.Join(kept, " "), dropped, nil
+	return strings.Join(kept, " "), dedupeDropped(dropped), nil
 }
 
 func (g *Generator) completeSummary(ctx context.Context, userPrompt string, temperature float64) (string, error) {

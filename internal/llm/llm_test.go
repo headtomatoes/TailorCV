@@ -360,3 +360,21 @@ func TestRenderMarkdown(t *testing.T) {
 		t.Error("citations must not leak into the paste-ready CV text")
 	}
 }
+
+// The retry round re-runs the same prompt, so a model that repeats itself gets
+// rejected twice for the same reason. That is true but not worth telling the
+// Job Seeker twice — and in the evidence rail it just looks broken.
+func TestDedupeDroppedCollapsesIdenticalRejections(t *testing.T) {
+	same := DroppedBullet{Bullet: Bullet{Text: "Deployed to Kubernetes."}, Reason: `claims "kubernetes"`}
+	sameButSpaced := DroppedBullet{Bullet: Bullet{Text: "  deployed to kubernetes.  "}, Reason: `claims "kubernetes"`}
+	otherReason := DroppedBullet{Bullet: Bullet{Text: "Deployed to Kubernetes."}, Reason: "no citations"}
+	otherText := DroppedBullet{Bullet: Bullet{Text: "Streamed events via Kafka."}, Reason: `claims "kafka"`}
+
+	got := dedupeDropped([]DroppedBullet{same, sameButSpaced, otherReason, otherText, same})
+	if len(got) != 3 {
+		t.Fatalf("got %d rejections, want 3: %+v", len(got), got)
+	}
+	if got[0].Text != same.Text || got[1].Reason != "no citations" || got[2].Text != otherText.Text {
+		t.Errorf("order or content changed: %+v", got)
+	}
+}
