@@ -1,6 +1,7 @@
 // TailorCV front-end. Plain JS, no build step: talks to /api/rank and
-// /api/generate, renders the ranked repo picker, the demo-styled CV sheet,
-// the paste-ready Markdown, the dropped-bullet log, and the Gap Report.
+// /api/generate, then renders two things side by side — the CV sheet, and the
+// evidence rail that justifies it (citations per bullet, then Dropped Bullets,
+// then the Gap Report).
 
 "use strict";
 
@@ -43,6 +44,7 @@ function saveProfile() {
     });
   }
   localStorage.setItem(PROFILE_KEY, JSON.stringify(out));
+  updatePageFit(); // editing the profile changes how much page the CV needs
 }
 
 function renderEducation(entries) {
@@ -107,8 +109,20 @@ async function prefillProfile(user) {
 
   fillIfEmpty("cv-name", p.name);
   fillIfEmpty("cv-location", p.location);
-  const contact = [p.email, p.blog, p.html_url && p.html_url.replace(/^https?:\/\//, "")]
-    .filter(Boolean).join(" | ");
+
+  // Plenty of people list their GitHub profile as their blog, which otherwise
+  // prints the same link twice on the CV.
+  const seen = new Set();
+  const contact = [p.email, p.blog, p.html_url]
+    .filter(Boolean)
+    .map((s) => s.trim().replace(/^https?:\/\//, "").replace(/\/+$/, ""))
+    .filter((s) => {
+      const key = s.toLowerCase();
+      if (!s || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .join(" | ");
   fillIfEmpty("cv-contact", contact);
   saveProfile();
 }
@@ -172,7 +186,7 @@ $("rank-form").addEventListener("submit", async (e) => {
     status.className = "status error";
     status.textContent = err.message;
   } finally {
-    setBusy($("rank-btn"), false, "Find matching repos");
+    setBusy($("rank-btn"), false, "Rank my repos");
   }
 });
 
@@ -364,7 +378,8 @@ function renderCV() {
       cites.className = "cv-cites";
       for (const c of b.citations || []) {
         const span = document.createElement("span");
-        span.textContent = c;
+        span.textContent = citeLabel(c);
+        span.title = c; // the citation itself, in full
         cites.append(span);
       }
 
@@ -375,6 +390,40 @@ function renderCV() {
     wrap.append(project);
   }
   $("cv-projects-heading").hidden = shown === 0;
+  updatePageFit();
+}
+
+// An Evidence Citation is a path; the rail shows its last segment so two files
+// fit one line and the CV's bullet rhythm survives. Directory citations keep
+// their trailing slash, because "a whole package" is a different claim from
+// "one file".
+function citeLabel(path) {
+  const clean = path.replace(/\/\*$/, "/");
+  const isDir = clean.endsWith("/");
+  const parts = clean.replace(/\/$/, "").split("/");
+  const last = parts[parts.length - 1] || clean;
+  return isDir ? last + "/" : last;
+}
+
+// Print length, estimated: the document column's height against the letter page
+// box from the print stylesheet. Screen and print metrics differ, so this is
+// labelled as an approximation rather than dressed up as a fact.
+const PRINTABLE_PX = (11 - 1.1) * 96; // letter minus the @page margins
+const PAPER_PAD_PX = 0.65 * 96 * 2;
+
+function updatePageFit() {
+  const el = $("page-fit");
+  const sheet = $("cv-sheet");
+  if (!lastGen || sheet.offsetHeight === 0) {
+    el.hidden = true;
+    return;
+  }
+  const pages = Math.max(1, Math.ceil((sheet.offsetHeight - PAPER_PAD_PX) / PRINTABLE_PX));
+  el.hidden = false;
+  el.classList.toggle("over", pages > 1);
+  el.textContent = pages === 1 ? "fits one page" : `≈ ${pages} pages`;
+  el.title = "Estimated from the preview against a letter page. " +
+    "The print dialog is the authority.";
 }
 
 // Dropped Bullets: generated, then refused. Grouped by what they were written

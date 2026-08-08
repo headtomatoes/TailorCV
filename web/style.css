@@ -25,6 +25,11 @@
 
 * { box-sizing: border-box; }
 
+/* A class that sets display beats the UA's [hidden] rule, which silently
+   un-hides anything toggled by the hidden attribute. Every stage of this UI
+   depends on that attribute, so it wins outright. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -190,7 +195,22 @@ body[data-stage="results"] .results { width: min(100%, var(--workspace-w)); }
   gap: 12px;
   margin-bottom: 12px;
 }
-.toolbar-actions { display: flex; gap: 8px; flex: none; }
+.toolbar .hint { flex: 1; min-width: 0; }
+.toolbar-actions { display: flex; align-items: center; gap: 12px; flex: none; }
+
+/* An estimate, and labelled as one: screen and print metrics differ. */
+.page-fit { font-size: 12px; color: var(--ink-soft); white-space: nowrap; cursor: help; }
+.page-fit::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: #4c7a4c;
+  vertical-align: 1px;
+}
+.page-fit.over::before { background: var(--warn); }
 
 /* ── The CV sheet and its evidence rail, in one grid ────────────── */
 
@@ -209,23 +229,35 @@ body[data-stage="results"] .results { width: min(100%, var(--workspace-w)); }
   font-size: 13.5px;
   line-height: 1.38;
 }
+/* The rail is a fixed track so the paper column absorbs any squeeze, which
+   keeps the paper's painted width and column 1 exactly in step. */
 body[data-stage="results"] .cv {
-  grid-template-columns: minmax(0, var(--paper-w)) var(--rail-gap) minmax(0, var(--rail-w));
+  grid-template-columns: minmax(0, var(--paper-w)) var(--rail-gap) var(--rail-w);
 }
 
-/* The paper itself: a grid item behind column 1, spanning every row. */
+/* The paper is painted, not placed: a grid item cannot span implicit rows
+   (grid-row: 1 / -1 counts explicit lines only, so it covers exactly one row),
+   and the row count here is whatever the CV happens to contain. */
 .cv::before {
   content: "";
-  grid-column: 1;
-  grid-row: 1 / -1;
-  margin: calc(-1 * var(--paper-pad-y)) 0;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
   background: #fff;
   box-shadow: 0 2px 14px rgba(20, 30, 40, 0.18);
   z-index: -1;
 }
+body[data-stage="results"] .cv::before {
+  right: calc(var(--rail-gap) + var(--rail-w));
+}
 
+/* Everything that belongs to the document sits in column 1 and carries the
+   paper's margin. Anything omitted here would be auto-placed into the rail. */
 .cv > *,
 .cv-project-head,
+.cv-project-link,
 .cv-bullet {
   grid-column: 1;
   padding-left: var(--paper-pad-x);
@@ -255,6 +287,17 @@ body[data-stage="results"] .cv {
 #cv-summary-section .cv-heading,
 #cv-education-section .cv-heading,
 #cv-skills-section .cv-heading { padding-left: 0; padding-right: 0; }
+
+/* A heading placed directly in the grid must be inset by margin, not padding:
+   its rule is a border, and a border is drawn on the border box, so padding
+   would leave it spanning the full paper while the wrapped headings above are
+   inset. */
+.cv > .cv-heading {
+  padding-left: 0;
+  padding-right: 0;
+  margin-left: var(--paper-pad-x);
+  margin-right: var(--paper-pad-x);
+}
 
 .cv-summary, .cv-skills { margin: 0; }
 .cv-edu-degree { margin: 1px 0 0; }
@@ -315,22 +358,27 @@ body[data-stage="results"] .cv {
 
 /* ── The rail: the tool's own annotation, never the document ────── */
 
+/* File names, not full paths: two citations then fit on one line, so the rail
+   stops driving row height and the document keeps its rhythm. The full path is
+   on hover, and unchanged everywhere it is actually consumed. */
 .cv-cites {
   grid-column: 3;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 10px;
   font-family: var(--mono);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: 10.5px;
+  line-height: 1.45;
   color: var(--ink-faint);
-  word-break: break-all;
-  padding-top: 1px;
+  padding-top: 4px;
 }
-.cv-cites span { display: block; }
-.cv-cites span::before { content: "└ "; color: #b8c2cc; }
+.cv-cites span { overflow-wrap: anywhere; cursor: help; }
 
 .rail-extras {
-  margin-left: calc(var(--paper-w) + var(--rail-gap));
+  margin-left: calc(100% - var(--rail-w));
   width: var(--rail-w);
-  padding-top: 26px;
+  padding-top: 16px;
 }
 .rail-block { margin-bottom: 26px; }
 .rail-heading {
@@ -385,6 +433,8 @@ body[data-stage="results"] .cv {
   .layout { grid-template-columns: minmax(0, 1fr); }
   body[data-stage="results"] .cv,
   .cv { grid-template-columns: minmax(0, 1fr); }
+  /* single column again, so the paper covers the whole width */
+  body[data-stage="results"] .cv::before { right: 0; }
   .cv-cites {
     grid-column: 1;
     padding-left: calc(var(--paper-pad-x) + 16px);
