@@ -1,0 +1,445 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/headtomatoes/tailorcv/internal/demo"
+	"github.com/headtomatoes/tailorcv/internal/evidence"
+	"github.com/headtomatoes/tailorcv/internal/github"
+	"github.com/headtomatoes/tailorcv/internal/llm"
+	"github.com/headtomatoes/tailorcv/internal/rank"
+)
+
+func TestMain(m *testing.M) {
+	gin.SetMode(gin.TestMode)
+	m.Run()
+}
+
+// --- stubs ---------------------------------------------------------------
+
+type stubUsers struct {
+	info *github.UserInfo
+	err  error
+}
+
+func (s stubUsers) User(context.Context, string) (*github.UserInfo, error) {
+	return s.info, s.err
+}
+
+type stubRanker struct {
+	res *rank.Result
+	err error
+}
+
+func (s stubRanker) RankUser(context.Context, string, string) (*rank.Result, error) {
+	return s.res, s.err
+}
+
+// stubPacks fails for the repos named in broken, so partial-failure handling
+// can be exercised.
+type stubPacks struct {
+	broken map[string]bool
+}
+
+func (s stubPacks) Build(_ context.Context, owner, repo string) (*evidence.Pack, error) {
+	if s.broken[repo] {
+		return nil, errors.New("boom")
+	}
+	return testPack(owner, repo), nil
+}
+
+// stubWriter returns one bullet per repo and never fails, so tests can focus on
+// the handler's orchestration rather than on generation.
+type stubWriter struct {
+	failFor map[string]bool
+}
+
+func (s stubWriter) Entry(_ context.Context, pack *evidence.Pack, _ string, _ []rank.Hit) (*llm.Entry, error) {
+	if s.failFor[pack.Repo] {
+		return nil, errors.New("model unavailable")
+	}
+	return &llm.Entry{
+		RepoName: pack.Repo,
+		Bullets:  []llm.Bullet{{Text: "Built " + pack.Repo + " in Go.", Citations: []string{"go.mod"}}},
+	}, nil
+}
+
+func (s stubWriter) Summary(context.Context, []*evidence.Pack, []*llm.Entry, string, []rank.Hit) (string, []llm.DroppedBullet, error) {
+	return "A summary.", nil, nil
+}
+
+func testPack(owner, repo string) *evidence.Pack {
+	return &evidence.Pack{
+		Owner:     owner,
+		Repo:      repo,
+		HTMLURL:   "https://github.com/" + owner + "/" + repo,
+		HeadSHA:   "abc123",
+		CreatedAt: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC),
+		PushedAt:  time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
+		Languages: map[string]int64{"Go": 10000},
+		FileTree:  []string{"Dockerfile", "README.md", "cmd/main.go", "go.mod"},
+		Files: []evidence.File{
+			{Path: "go.mod", Content: "module example.com/" + repo + "\n\ngo 1.22\n"},
+			{Path: "Dockerfile", Content: "FROM golang:1.22\n"},
+		},
+	}
+}
+
+func scored(name string, score float64) rank.RepoScore {
+	return rank.RepoScore{
+		Repo:  github.RepoInfo{Name: name, FullName: "seeker/" + name},
+		Score: score,
+	}
+}
+
+func newTestServer(s *server) *httptest.Server {
+	if s.webDir == "" {
+		s.webDir = "web"
+	}
+	return httptest.NewServer(newRouter(s))
+}
+
+func postJSON(t *testing.T, url string, body any) (int, map[string]any) {
+	t.Helper()
+	buf, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.Post(url, "application/json", strings.NewReader(string(buf)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatalf("decoding %s response: %v", url, err)
+	}
+	return resp.StatusCode, out
+}
+
+// --- handler tests -------------------------------------------------------
+
+func TestHealthz(t *testing.T) {
+	ts := newTestServer(&server{})
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+}
+
+func TestProfileNotFound(t *testing.T) {
+	ts := newTestServer(&server{users: stubUsers{err: github.ErrNotFound}})
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/api/profile/nobody")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", resp.StatusCode)
+	}
+}
+
+func TestProfilePrefill(t *testing.T) {
+	ts := newTestServer(&server{users: stubUsers{info: &github.UserInfo{Login: "seeker", Name: "A Seeker"}}})
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/api/profile/seeker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	var info github.UserInfo
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		t.Fatal(err)
+	}
+	if info.Name != "A Seeker" {
+		t.Fatalf("name = %q, want %q", info.Name, "A Seeker")
+	}
+}
+
+// A repo that fails must not cost the run the entries that already succeeded:
+// that work took minutes, and discarding it was the old behaviour.
+func TestGenerateDegradesPerRepo(t *testing.T) {
+	ts := newTestServer(&server{
+		ranker: stubRanker{res: &rank.Result{
+			Repos: []rank.RepoScore{scored("good", 0.9), scored("broken", 0.8), scored("nomodel", 0.7)},
+		}},
+		packs:  stubPacks{broken: map[string]bool{"broken": true}},
+		writer: stubWriter{failFor: map[string]bool{"nomodel": true}},
+	})
+	defer ts.Close()
+
+	status, body := postJSON(t, ts.URL+"/api/generate", map[string]any{"user": "seeker", "jd": "go"})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body: %v)", status, body)
+	}
+
+	entries, _ := body["entries"].([]any)
+	if len(entries) != 1 {
+		t.Fatalf("kept %d entries, want 1", len(entries))
+	}
+
+	failures, _ := body["failures"].([]any)
+	if len(failures) != 2 {
+		t.Fatalf("reported %d failures, want 2", len(failures))
+	}
+	stages := map[string]string{}
+	for _, f := range failures {
+		m := f.(map[string]any)
+		stages[m["repo"].(string)] = m["stage"].(string)
+	}
+	if stages["broken"] != "evidence" {
+		t.Errorf("broken stage = %q, want %q", stages["broken"], "evidence")
+	}
+	if stages["nomodel"] != "generation" {
+		t.Errorf("nomodel stage = %q, want %q", stages["nomodel"], "generation")
+	}
+}
+
+func TestGenerateAllReposFail(t *testing.T) {
+	ts := newTestServer(&server{
+		ranker: stubRanker{res: &rank.Result{Repos: []rank.RepoScore{scored("a", 0.9), scored("b", 0.8)}}},
+		packs:  stubPacks{broken: map[string]bool{"a": true, "b": true}},
+		writer: stubWriter{},
+	})
+	defer ts.Close()
+
+	status, body := postJSON(t, ts.URL+"/api/generate", map[string]any{"user": "seeker", "jd": "go"})
+	if status != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502", status)
+	}
+	if failures, _ := body["failures"].([]any); len(failures) != 2 {
+		t.Fatalf("reported %d failures, want 2", len(failures))
+	}
+}
+
+func TestGenerateNoRepoMatchesJD(t *testing.T) {
+	ts := newTestServer(&server{
+		ranker: stubRanker{res: &rank.Result{Repos: []rank.RepoScore{scored("a", 0)}}},
+		packs:  stubPacks{},
+		writer: stubWriter{},
+	})
+	defer ts.Close()
+
+	status, _ := postJSON(t, ts.URL+"/api/generate", map[string]any{"user": "seeker", "jd": "cobol"})
+	if status != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", status)
+	}
+}
+
+// The Job Seeker outranks the heuristic: an override features a repo the
+// ranker scored zero.
+func TestGenerateHonoursRepoOverride(t *testing.T) {
+	ts := newTestServer(&server{
+		ranker: stubRanker{res: &rank.Result{
+			Repos: []rank.RepoScore{scored("top", 0.9), scored("unscored", 0)},
+		}},
+		packs:  stubPacks{},
+		writer: stubWriter{},
+	})
+	defer ts.Close()
+
+	status, body := postJSON(t, ts.URL+"/api/generate", map[string]any{
+		"user": "seeker", "jd": "go", "repos": []string{"unscored"},
+	})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body: %v)", status, body)
+	}
+	entries, _ := body["entries"].([]any)
+	if len(entries) != 1 {
+		t.Fatalf("got %d entries, want 1", len(entries))
+	}
+	if name := entries[0].(map[string]any)["repo_name"]; name != "unscored" {
+		t.Fatalf("featured %v, want the overridden repo", name)
+	}
+}
+
+func TestSelectFeatured(t *testing.T) {
+	scores := []rank.RepoScore{scored("alpha", 0.9), scored("beta", 0.5), scored("gamma", 0.1), scored("delta", 0)}
+
+	tests := []struct {
+		name     string
+		override []string
+		maxRepos int
+		want     []string
+	}{
+		{"defaults to top three scoring repos", nil, 0, []string{"alpha", "beta", "gamma"}},
+		{"respects max_repos", nil, 2, []string{"alpha", "beta"}},
+		{"skips zero-scored repos", nil, 4, []string{"alpha", "beta", "gamma"}},
+		{"override wins over score, including zero", []string{"delta"}, 0, []string{"delta"}},
+		{"override is case-insensitive", []string{"ALPHA"}, 0, []string{"alpha"}},
+		{"override keeps ranking order", []string{"gamma", "alpha"}, 0, []string{"alpha", "gamma"}},
+		{"unknown override selects nothing", []string{"missing"}, 0, nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := selectFeatured(scores, tc.override, tc.maxRepos)
+			names := make([]string, len(got))
+			for i, rs := range got {
+				names[i] = rs.Repo.Name
+			}
+			if len(names) != len(tc.want) {
+				t.Fatalf("got %v, want %v", names, tc.want)
+			}
+			for i := range names {
+				if names[i] != tc.want[i] {
+					t.Fatalf("got %v, want %v", names, tc.want)
+				}
+			}
+		})
+	}
+}
+
+// --- record → replay round trip ------------------------------------------
+
+// fakeGitHub serves the ranking signals for two Candidate Repos.
+type fakeGitHub struct{}
+
+func (fakeGitHub) User(_ context.Context, user string) (*github.UserInfo, error) {
+	return &github.UserInfo{Login: user, Name: "A Seeker", Location: "Somewhere"}, nil
+}
+
+func (fakeGitHub) ListUserRepos(context.Context, string) ([]github.RepoInfo, error) {
+	return []github.RepoInfo{
+		{Name: "alpha", FullName: "seeker/alpha", Language: "Go", DefaultBranch: "main",
+			Description: "A Go service", Topics: []string{"go", "docker"},
+			PushedAt: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)},
+		{Name: "beta", FullName: "seeker/beta", Language: "Go", DefaultBranch: "main",
+			Description: "Another Go tool",
+			PushedAt:    time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC)},
+	}, nil
+}
+
+func (fakeGitHub) Languages(_ context.Context, _, _ string) (map[string]int64, error) {
+	return map[string]int64{"Go": 10000}, nil
+}
+
+func (fakeGitHub) Readme(_ context.Context, _, repo string) ([]byte, error) {
+	return []byte("# " + repo + "\n\nA Go project built with Docker.\n"), nil
+}
+
+type fakePacks struct{}
+
+func (fakePacks) Build(_ context.Context, owner, repo string) (*evidence.Pack, error) {
+	return testPack(owner, repo), nil
+}
+
+// fakeProvider answers both prompt shapes with evidence-backed content, so the
+// validator keeps everything and the round trip compares full output.
+type fakeProvider struct{}
+
+func (fakeProvider) Name() string { return "fake" }
+
+func (fakeProvider) Complete(_ context.Context, req llm.Request) (string, error) {
+	if strings.Contains(string(req.Schema), `"summary"`) {
+		return `{"summary": "Backend engineer working in Go, with containerised builds using Docker."}`, nil
+	}
+	return `{"bullets": [
+		{"text": "Designed a Go service and documented its setup.", "citations": ["go.mod", "README.md"]},
+		{"text": "Implemented containerised builds with Docker.", "citations": ["Dockerfile"]},
+		{"text": "Built the command entrypoint in Go.", "citations": ["cmd/main.go"]}
+	]}`, nil
+}
+
+// A recording must reproduce the run it captured, byte for byte. This is the
+// guarantee demo mode rests on: what a visitor sees is what actually happened,
+// not fixtures someone wrote to look good (docs/adr/0004).
+func TestRecordThenReplayReproducesTheRun(t *testing.T) {
+	dir := t.TempDir()
+
+	rec, err := demo.NewRecorder(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gh := rec.GitHub(fakeGitHub{})
+	live := &server{
+		users:    gh,
+		ranker:   rank.NewRanker(gh),
+		packs:    rec.Packs(fakePacks{}),
+		writer:   llm.NewGenerator(rec.Provider(fakeProvider{})),
+		provider: "fake",
+		recorder: rec,
+	}
+	liveSrv := newTestServer(live)
+	defer liveSrv.Close()
+
+	// The profile call is part of a real session and seeds user.json.
+	if _, err := http.Get(liveSrv.URL + "/api/profile/seeker"); err != nil {
+		t.Fatal(err)
+	}
+	status, recorded := postJSON(t, liveSrv.URL+"/api/generate", map[string]any{
+		"user": "seeker", "jd": "We need a Go engineer comfortable with Docker.",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("live run: status = %d (body: %v)", status, recorded)
+	}
+	if err := rec.Err(); err != nil {
+		t.Fatalf("recording incomplete: %v", err)
+	}
+
+	fx, err := demo.Load(dir)
+	if err != nil {
+		t.Fatalf("loading the recording: %v", err)
+	}
+	replaySrv := newTestServer(&server{
+		users:    fx,
+		ranker:   rank.NewRanker(fx),
+		packs:    fx,
+		writer:   llm.NewGenerator(fx),
+		provider: fx.Name(),
+		demoMeta: &fx.Meta,
+	})
+	defer replaySrv.Close()
+
+	// Demo mode ignores whatever the caller sends: the recording can only
+	// answer the question it recorded.
+	status, replayed := postJSON(t, replaySrv.URL+"/api/generate", map[string]any{
+		"user": "someone-else", "jd": "a completely different job",
+	})
+	if status != http.StatusOK {
+		t.Fatalf("replayed run: status = %d (body: %v)", status, replayed)
+	}
+
+	for _, field := range []string{"markdown", "summary", "entries", "gaps", "keywords"} {
+		want, _ := json.Marshal(recorded[field])
+		got, _ := json.Marshal(replayed[field])
+		if string(want) != string(got) {
+			t.Errorf("%s differs after replay:\n live:   %s\n replay: %s", field, want, got)
+		}
+	}
+	if len(replayed["markdown"].(string)) == 0 {
+		t.Fatal("replayed markdown is empty — the round trip proved nothing")
+	}
+}
+
+func TestDemoEndpointIs404WhenNotReplaying(t *testing.T) {
+	ts := newTestServer(&server{})
+	defer ts.Close()
+
+	resp, err := http.Get(ts.URL + "/api/demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", resp.StatusCode)
+	}
+}

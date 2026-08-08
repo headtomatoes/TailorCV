@@ -13,6 +13,9 @@
     <p>JD-tailored Projects section from your GitHub — every bullet backed by repo evidence.</p>
   </header>
 
+  <!-- Shown only when the server is replaying a recorded run (-demo). -->
+  <div class="demo-banner" id="demo-banner" hidden></div>
+
   <main class="layout">
     <!-- ── Left: pipeline controls ─────────────────────────────── -->
     <section class="controls">
@@ -88,6 +91,7 @@
       </div>
 
       <div class="tab-pane" id="pane-dropped">
+        <div id="failures-out"></div>
         <p class="pane-intro">Bullets the validator rejected, with the reason. This is the honesty check working — nothing here reached your CV.</p>
         <div id="dropped-out"></div>
       </div>

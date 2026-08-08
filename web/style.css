@@ -178,6 +178,37 @@ button:disabled { background: #9db0c2; cursor: wait; }
 
 .empty-note { color: #4c7a4c; font-size: 14px; }
 
+/* A repo that produced nothing: reported, but not an honesty rejection —
+   kept visually distinct from the dropped bullets below it. */
+.failures-intro { color: #8a5a20; font-weight: 600; }
+.failure-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 22px;
+  font-size: 13px;
+}
+.failure-list li {
+  background: #fff;
+  border: 1px solid #e8dcc4;
+  border-left: 4px solid #c08a2e;
+  border-radius: 5px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.failure-list .dropped-reason { color: #8a5a20; }
+
+.demo-banner {
+  margin: 0 22px 14px;
+  padding: 10px 14px;
+  border: 1px solid #cbd8e4;
+  border-left: 4px solid #46698c;
+  border-radius: 5px;
+  background: #eef4fa;
+  color: #33475b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 /* ── The CV sheet: styled after DEMO_CV.png ─────────────────────── */
 
 .cv {
@@ -264,7 +295,7 @@ button:disabled { background: #9db0c2; cursor: wait; }
   body { background: #fff; }
   /* Remove everything but the CV sheet from layout — display:none (not
      visibility) so the hidden chrome can't produce blank trailing pages. */
-  .app-header, .controls, .tabs, .toolbar { display: none !important; }
+  .app-header, .controls, .tabs, .toolbar, .demo-banner { display: none !important; }
   .tab-pane { display: none !important; }
   #pane-preview { display: block !important; }
   .layout { display: block; padding: 0; }

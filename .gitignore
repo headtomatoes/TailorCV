@@ -10,9 +10,3 @@
 /bin/
 node_modules/
 dist/
-
-#Docs
-docs/adr/*.md
-
-#AI context
-CONTEXT.md
