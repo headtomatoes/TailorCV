@@ -199,8 +199,12 @@ func (s *server) handleGenerate(c *gin.Context) {
 	}
 	user, jd := s.inputs(req.User, req.JD)
 
-	// Local generation is slow: several minutes per repo is normal.
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Minute)
+	// Local generation is slow: several minutes per repo is normal, and a
+	// validator retry round doubles a repo's cost. Configurable because the
+	// ceiling depends entirely on the machine — measured prompt evaluation on
+	// a spilling 6GB GPU runs about 85 tokens/second, which puts a three-repo
+	// run within sight of the default.
+	ctx, cancel := context.WithTimeout(c.Request.Context(), generateTimeout())
 	defer cancel()
 
 	res, err := s.ranker.RankUser(ctx, user, jd)
@@ -287,6 +291,17 @@ func (s *server) handleGenerate(c *gin.Context) {
 		"keywords":        res.Keywords,
 		"provider":        s.provider,
 	})
+}
+
+const defaultGenerateTimeout = 30 * time.Minute
+
+// generateTimeout is the ceiling for one full pipeline run, overridable with
+// TAILORCV_GENERATE_TIMEOUT (any Go duration, e.g. "90m").
+func generateTimeout() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("TAILORCV_GENERATE_TIMEOUT")); err == nil && d > 0 {
+		return d
+	}
+	return defaultGenerateTimeout
 }
 
 // inputs resolves the Job Seeker and JD for a request. In demo mode the
