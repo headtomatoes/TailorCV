@@ -82,6 +82,9 @@ var lexicon = []Entry{
 	{Term: "linux", Aliases: []string{"linux", "ubuntu", "unix"}},
 	{Term: "git", Aliases: []string{"git", "version control"}},
 	{Term: "nginx", Aliases: []string{"nginx"}},
+	// Not Generic: observability leaves artifacts — dashboards, exporters,
+	// datasource configs — so a claim about it is evidence-checkable.
+	{Term: "observability", Aliases: []string{"observability", "monitoring", "prometheus", "grafana", "influxdb", "opentelemetry"}},
 
 	// Practices & domains
 	{Term: "authentication", Aliases: []string{"authentication", "authorization", "jwt", "oauth", "oauth2", "rbac", "access control"}},
@@ -89,6 +92,9 @@ var lexicon = []Entry{
 	{Term: "intrusion detection", Aliases: []string{"intrusion detection", "snort"}, Exact: []string{"IDS"}, Related: []string{"security", "networking"}},
 	{Term: "ddos", Aliases: []string{"ddos", "denial of service"}, Related: []string{"security", "networking"}},
 	{Term: "networking", Aliases: []string{"tcp/ip", "tcp", "udp", "network programming", "networking"}},
+	// "bpf" is an alias because kernel-side code names itself that way
+	// (bpf/xdp_prog.c, vmlinux.h) even where the prose says eBPF.
+	{Term: "ebpf", Aliases: []string{"ebpf", "xdp", "bpf"}, Related: []string{"networking", "linux", "security"}},
 	{Term: "machine learning", Aliases: []string{"machine learning", "deep learning", "neural network", "neural networks"}, Exact: []string{"ML"}, Related: []string{"python"}},
 	{Term: "pytorch", Aliases: []string{"pytorch"}, Related: []string{"python", "machine learning"}},
 	{Term: "tensorflow", Aliases: []string{"tensorflow", "keras"}, Related: []string{"python", "machine learning"}},

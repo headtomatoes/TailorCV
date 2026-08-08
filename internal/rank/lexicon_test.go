@@ -34,19 +34,24 @@ func TestExtractKeywordsWordBoundaries(t *testing.T) {
 		term string
 		want bool
 	}{
-		{"we go to market fast", "go", false},          // lowercase "go" is a verb
-		{"Senior Go developer", "go", true},            // capitalized language name
+		{"we go to market fast", "go", false}, // lowercase "go" is a verb
+		{"Senior Go developer", "go", true},   // capitalized language name
 		{"experience with Golang services", "go", true},
 		{"Java and JavaScript required", "java", true},
-		{"JavaScript only", "java", false},             // no boundary match inside "JavaScript"
+		{"JavaScript only", "java", false}, // no boundary match inside "JavaScript"
 		{"modern C++ codebase", "c++", true},
 		{"REST APIs", "rest", true},
-		{"you can rest assured", "rest", false},        // lowercase "rest" is prose
+		{"you can rest assured", "rest", false}, // lowercase "rest" is prose
 		{"manage user IDs in the database", "intrusion detection", false},
 		{"Snort IDS deployment", "intrusion detection", true},
 		{"express interest in the role", "express", false}, // only express.js counts
 		{"Express.js backend", "express", true},
-		{"spring-boot topic style", "spring", true},    // space alias matches hyphen
+		{"spring-boot topic style", "spring", true}, // space alias matches hyphen
+		{"XDP programs attached to the NIC", "ebpf", true},
+		{"loads an eBPF program", "ebpf", true},
+		{"bpf/xdp_prog.c", "ebpf", true}, // kernel code names itself bpf
+		{"Grafana dashboards over InfluxDB", "observability", true},
+		{"monitoring the rollout", "observability", true},
 	}
 	for _, c := range cases {
 		got := hitMap(c.text)[c.term] > 0
