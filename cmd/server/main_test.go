@@ -59,13 +59,30 @@ func (s stubPacks) Build(_ context.Context, owner, repo string) (*evidence.Pack,
 
 // stubWriter returns one bullet per repo and never fails, so tests can focus on
 // the handler's orchestration rather than on generation.
+//
+// Repos in failFor error outright. Repos in refuseFor model the harder case the
+// handler used to get wrong: generation succeeds, the validator then refuses
+// every bullet, and Entry returns no error and an empty Entry.
 type stubWriter struct {
-	failFor map[string]bool
+	failFor   map[string]bool
+	refuseFor map[string]bool
 }
 
 func (s stubWriter) Entry(_ context.Context, pack *evidence.Pack, _ string, _ []rank.Hit) (*llm.Entry, error) {
 	if s.failFor[pack.Repo] {
 		return nil, errors.New("model unavailable")
+	}
+	if s.refuseFor[pack.Repo] {
+		return &llm.Entry{
+			RepoName: pack.Repo,
+			Dropped: []llm.DroppedBullet{{
+				Bullet: llm.Bullet{
+					Text:      "Scaled " + pack.Repo + " to millions of users.",
+					Citations: []string{"nowhere.go"},
+				},
+				Reason: "cites nowhere.go, which is not in the Evidence Pack",
+			}},
+		}, nil
 	}
 	return &llm.Entry{
 		RepoName: pack.Repo,
@@ -99,6 +116,15 @@ func scored(name string, score float64) rank.RepoScore {
 		Repo:  github.RepoInfo{Name: name, FullName: "seeker/" + name},
 		Score: score,
 	}
+}
+
+// scoredMatching is a repo whose ranking found one JD term in it, so tests can
+// watch which repos contribute to Evidenced Skills and which fall into the Gap
+// Report.
+func scoredMatching(name, term string) rank.RepoScore {
+	rs := scored(name, 0.9)
+	rs.Matched = []rank.Match{{Term: term, Repo: name, Confidence: 1.0}}
+	return rs
 }
 
 func newTestServer(s *server) *httptest.Server {
@@ -218,14 +244,9 @@ func TestGenerateDegradesPerRepo(t *testing.T) {
 // dropped out must not put its technologies on the Skills line — the CV would
 // be claiming skills from work it never shows.
 func TestGenerateSkillsExcludeReposThatProducedNothing(t *testing.T) {
-	withMatch := func(name string, term string) rank.RepoScore {
-		rs := scored(name, 0.9)
-		rs.Matched = []rank.Match{{Term: term, Repo: name, Confidence: 1.0}}
-		return rs
-	}
 	ts := newTestServer(&server{
 		ranker: stubRanker{res: &rank.Result{
-			Repos: []rank.RepoScore{withMatch("good", "go"), withMatch("broken", "kubernetes")},
+			Repos: []rank.RepoScore{scoredMatching("good", "go"), scoredMatching("broken", "kubernetes")},
 		}},
 		packs:  stubPacks{broken: map[string]bool{"broken": true}},
 		writer: stubWriter{},
@@ -239,6 +260,130 @@ func TestGenerateSkillsExcludeReposThatProducedNothing(t *testing.T) {
 	skills, _ := body["skills"].([]any)
 	if len(skills) != 1 || skills[0] != "Go" {
 		t.Fatalf("skills = %v, want exactly [Go] — the failed repo must not contribute", skills)
+	}
+}
+
+// The hardest case, and the one the handler used to get wrong: generation
+// succeeds and the validator then refuses every bullet, so Entry returns no
+// error and an empty Entry. Counting that as a Featured Repo puts its
+// technologies on the Skills line, hides its terms from the Gap Report, and
+// leaves the CV showing no project for it — a claim with nothing behind it,
+// which is the one thing this program exists to prevent.
+func TestGenerateRepoWithEveryBulletRefusedIsNotFeatured(t *testing.T) {
+	ts := newTestServer(&server{
+		ranker: stubRanker{res: &rank.Result{
+			Keywords: []rank.Hit{{Term: "go"}, {Term: "kubernetes"}},
+			Repos:    []rank.RepoScore{scoredMatching("good", "go"), scoredMatching("refused", "kubernetes")},
+		}},
+		packs:  stubPacks{},
+		writer: stubWriter{refuseFor: map[string]bool{"refused": true}},
+	})
+	defer ts.Close()
+
+	status, body := postJSON(t, ts.URL+"/api/generate", map[string]any{"user": "seeker", "jd": "go kubernetes"})
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body: %v)", status, body)
+	}
+
+	entries, _ := body["entries"].([]any)
+	if len(entries) != 1 {
+		t.Fatalf("kept %d entries, want 1 — a repo with no surviving bullet is not a Project Entry", len(entries))
+	}
+
+	skills, _ := body["skills"].([]any)
+	if len(skills) != 1 || skills[0] != "Go" {
+		t.Errorf("skills = %v, want exactly [Go] — the refused repo must not reach the Skills line", skills)
+	}
+
+	// Its JD term belongs in the Gap Report instead: nothing on the CV evidences it.
+	gaps, _ := body["gaps"].([]any)
+	var gapTerms []string
+	for _, g := range gaps {
+		gapTerms = append(gapTerms, g.(map[string]any)["term"].(string))
+	}
+	if len(gapTerms) != 1 || gapTerms[0] != "kubernetes" {
+		t.Errorf("gaps = %v, want [kubernetes]", gapTerms)
+	}
+
+	// The refusal is reported, with the bullets that were thrown out.
+	failures, _ := body["failures"].([]any)
+	if len(failures) != 1 {
+		t.Fatalf("reported %d failures, want 1", len(failures))
+	}
+	f := failures[0].(map[string]any)
+	if f["repo"] != "refused" || f["stage"] != "validation" {
+		t.Errorf("failure = %v, want repo=refused stage=validation", f)
+	}
+	if dropped, _ := f["dropped"].([]any); len(dropped) != 1 {
+		t.Errorf("failure carried %d dropped bullets, want 1 — seeing what was refused is the point", len(dropped))
+	}
+
+	// And it never reaches the paste-ready Markdown, not even as a bare heading.
+	if md, _ := body["markdown"].(string); strings.Contains(md, "refused") {
+		t.Errorf("markdown names the refused repo:\n%s", md)
+	}
+}
+
+func TestGenerateEveryRepoRefusedIsAnError(t *testing.T) {
+	ts := newTestServer(&server{
+		ranker: stubRanker{res: &rank.Result{Repos: []rank.RepoScore{scored("a", 0.9), scored("b", 0.8)}}},
+		packs:  stubPacks{},
+		writer: stubWriter{refuseFor: map[string]bool{"a": true, "b": true}},
+	})
+	defer ts.Close()
+
+	status, body := postJSON(t, ts.URL+"/api/generate", map[string]any{"user": "seeker", "jd": "go"})
+	if status != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502 — a CV with no Project Entry is not a result", status)
+	}
+	if failures, _ := body["failures"].([]any); len(failures) != 2 {
+		t.Fatalf("reported %d failures, want 2", len(failures))
+	}
+}
+
+// Demo mode answers exactly one question. The recorded repo selection is forced
+// alongside the user and JD, because the Tailored Summary is prompted with the
+// entries that survived — so a different tick-box is a prompt the fixture has no
+// recorded answer for (docs/adr/0004).
+func TestSelectionForcesRecordedReposInDemoMode(t *testing.T) {
+	tests := []struct {
+		name string
+		srv  *server
+		want []string
+	}{
+		{"live run honours the request", &server{}, []string{"asked"}},
+		{"replay forces the recording", &server{demoMeta: &demo.Meta{Repos: []string{"rec1", "rec2"}}}, []string{"rec1", "rec2"}},
+		{"fixture recorded before repos were stored falls back", &server{demoMeta: &demo.Meta{}}, []string{"asked"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := tt.srv.selection([]string{"asked"})
+			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
+				t.Errorf("selection = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGenerateTimeout(t *testing.T) {
+	tests := []struct {
+		value string
+		want  time.Duration
+	}{
+		{"", defaultGenerateTimeout},
+		{"90m", 90 * time.Minute},
+		{"2h30m", 150 * time.Minute},
+		{"banana", defaultGenerateTimeout}, // a typo must not silently shorten a run
+		{"-5m", defaultGenerateTimeout},
+		{"0", defaultGenerateTimeout},
+	}
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			t.Setenv("TAILORCV_GENERATE_TIMEOUT", tt.value)
+			if got := generateTimeout(); got != tt.want {
+				t.Errorf("generateTimeout() = %s, want %s", got, tt.want)
+			}
+		})
 	}
 }
 

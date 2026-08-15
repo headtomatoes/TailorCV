@@ -33,9 +33,15 @@ import (
 // prose quality is only meaningful next to the model that produced it: a run
 // recorded against a hosted model is not what a zero-config local user gets,
 // and the UI says so (docs/adr/0002).
+//
+// User, JD and Repos together are the question the recording answers. All three
+// are forced on replay: the Tailored Summary is prompted with the entries that
+// survived, so changing which repos are featured changes a prompt the fixture
+// has no recorded answer for.
 type Meta struct {
 	User       string    `json:"user"`
 	JD         string    `json:"jd"`
+	Repos      []string  `json:"repos,omitempty"`
 	Provider   string    `json:"provider"`
 	Model      string    `json:"model,omitempty"`
 	RecordedAt time.Time `json:"recorded_at"`

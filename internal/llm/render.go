@@ -17,10 +17,20 @@ func RenderMarkdown(summary string, entries []*Entry, gaps []rank.Gap) string {
 		fmt.Fprintf(&b, "## Summary\n%s\n\n", summary)
 	}
 
-	for i, e := range entries {
-		if i > 0 {
+	written := 0
+	for _, e := range entries {
+		// A Project Entry is its bullets. A heading with none under it reads as
+		// work the Job Seeker did but couldn't be bothered to describe, when the
+		// truth is that the validator refused every line — so it is not written
+		// at all. The server drops such repos before this point; the guard stays
+		// because a bare heading is the one failure mode that looks like a CV.
+		if len(e.Bullets) == 0 {
+			continue
+		}
+		if written > 0 {
 			b.WriteString("\n")
 		}
+		written++
 		fmt.Fprintf(&b, "## %s  (%s – %s)\n", e.RepoName, e.Start.Format("Jan 2006"), e.End.Format("Jan 2006"))
 		if e.HTMLURL != "" {
 			fmt.Fprintf(&b, "%s\n", e.HTMLURL)

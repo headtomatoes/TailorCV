@@ -8,12 +8,19 @@ import (
 	"strings"
 )
 
-// Cache stores Evidence Packs on disk keyed by (owner, repo, head SHA).
+// Cache stores Evidence Packs on disk keyed by (format, owner, repo, head SHA).
 // Packs are cheap to rebuild, so any read problem is treated as a miss and
 // entries are safe to delete at any time.
 type Cache struct {
 	Dir string
 }
+
+// cacheFormat is bumped whenever the extractor changes what it puts in a Pack.
+// The head SHA alone is not enough: it says the repository has not moved, not
+// that TailorCV would still build the same pack from it. Without this, the noise
+// filter added in extract.go would have gone on serving virtualenv-poisoned
+// packs from disk — a fix nobody could see, and a stale recording made from one.
+const cacheFormat = "v2"
 
 func NewCache(dir string) *Cache {
 	return &Cache{Dir: dir}
@@ -43,7 +50,7 @@ func (c *Cache) Put(p *Pack) error {
 }
 
 func (c *Cache) path(owner, repo, sha string) string {
-	name := fmt.Sprintf("%s-%s-%s.json", sanitize(owner), sanitize(repo), sanitize(sha))
+	name := fmt.Sprintf("%s-%s-%s-%s.json", cacheFormat, sanitize(owner), sanitize(repo), sanitize(sha))
 	return filepath.Join(c.Dir, name)
 }
 

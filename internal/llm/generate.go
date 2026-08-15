@@ -19,7 +19,7 @@ type Bullet struct {
 	Citations []string `json:"citations"`
 }
 
-// DroppedBullet records a bullet the validator rejected — kept for
+// DroppedBullet records a bullet the validator refused — kept for
 // observability so hallucination can be told apart from formatting noise
 // (see ADR-0001 consequences).
 type DroppedBullet struct {
@@ -95,7 +95,7 @@ func (g *Generator) Entry(ctx context.Context, pack *evidence.Pack, jd string, k
 	kept, dropped := Validate(pack, bullets, maxBullets)
 
 	// Feedback round: if validation left the entry thin, tell the model what
-	// was rejected and why, once. Retry failures are non-fatal — we keep
+	// was refused and why, once. Retry failures are non-fatal — we keep
 	// whatever already survived.
 	if len(kept) < minBullets && len(dropped) > 0 {
 		if retry, err := g.complete(ctx, retryPrompt(userPrompt, dropped, maxBullets-len(kept)), 0.4); err == nil {
@@ -137,7 +137,9 @@ func (g *Generator) complete(ctx context.Context, userPrompt string, temperature
 }
 
 // retryPrompt appends the validator's verdicts to the original prompt so the
-// model can replace its rejected bullets instead of repeating the mistakes.
+// model can replace its refused bullets instead of repeating the mistakes.
+// The wording inside the prompt itself is deliberately left alone: prompt bytes
+// are part of a recording's key (docs/adr/0004).
 func retryPrompt(userPrompt string, dropped []DroppedBullet, need int) string {
 	var b strings.Builder
 	b.WriteString(userPrompt)
@@ -149,9 +151,9 @@ func retryPrompt(userPrompt string, dropped []DroppedBullet, need int) string {
 	return b.String()
 }
 
-// dedupeDropped collapses identical rejections. The retry round re-runs the
-// same prompt, so a model that repeats itself gets rejected for the same reason
-// twice — true, but listing it twice tells the Job Seeker nothing new.
+// dedupeDropped collapses identical refusals. The retry round re-runs the same
+// prompt, so a model that repeats itself gets refused for the same reason twice
+// — true, but listing it twice tells the Job Seeker nothing new.
 func dedupeDropped(dropped []DroppedBullet) []DroppedBullet {
 	seen := map[string]bool{}
 	var out []DroppedBullet

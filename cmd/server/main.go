@@ -68,15 +68,29 @@ type server struct {
 	recorder *demo.Recorder
 }
 
-// repoFailure records a Featured Repo that produced nothing. A run costing
+// repoFailure records a chosen repo that never became a Featured Repo: its
+// Evidence Pack could not be built, generation errored, or — the case the
+// validator exists for — every bullet it produced was refused. A run costing
 // minutes of generation must not discard the Project Entries that already
 // succeeded because a later repo failed — the same reasoning that makes
 // Tailored Summary failure non-fatal further down this handler.
+//
+// Dropped carries the refused bullets on a validation failure. Showing what was
+// thrown out, and why, is the clearest evidence the check does real work.
 type repoFailure struct {
-	Repo  string `json:"repo"`
-	Stage string `json:"stage"` // "evidence" or "generation"
-	Error string `json:"error"`
+	Repo    string              `json:"repo"`
+	Stage   string              `json:"stage"` // "evidence", "generation" or "validation"
+	Error   string              `json:"error"`
+	Dropped []llm.DroppedBullet `json:"dropped,omitempty"`
 }
+
+// The stages a chosen repo can fall out at, in pipeline order.
+const (
+	stageTimeout    = "timeout"
+	stageEvidence   = "evidence"
+	stageGeneration = "generation"
+	stageValidation = "validation"
+)
 
 func newRouter(s *server) *gin.Engine {
 	r := gin.Default()
@@ -109,6 +123,7 @@ func (s *server) handleDemo(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"user":        s.demoMeta.User,
 		"jd":          s.demoMeta.JD,
+		"repos":       s.demoMeta.Repos,
 		"provider":    s.demoMeta.Provider,
 		"model":       s.demoMeta.Model,
 		"recorded_at": s.demoMeta.RecordedAt,
@@ -172,13 +187,15 @@ func (s *server) handleRank(c *gin.Context) {
 		return
 	}
 
-	// Preview the Gap Report against the default Featured Repos (top 3); the
-	// final report is computed over the Job Seeker's actual selection.
-	featured := res.Repos[:min(3, len(res.Repos))]
+	// Preview the Gap Report against the repos that would be chosen by default
+	// (top 3). These are still Candidate Repos — nothing has been generated, so
+	// none of them is Featured yet; the report the Job Seeker keeps is computed
+	// after generation, over the repos that actually produced a Project Entry.
+	preview := res.Repos[:min(3, len(res.Repos))]
 	c.JSON(http.StatusOK, gin.H{
 		"keywords":     res.Keywords,
 		"repos":        res.Repos,
-		"gaps_preview": rank.Gaps(res.Keywords, featured),
+		"gaps_preview": rank.Gaps(res.Keywords, preview),
 	})
 }
 
@@ -217,17 +234,33 @@ func (s *server) handleGenerate(c *gin.Context) {
 		return
 	}
 
-	if s.recorder != nil {
-		s.recorder.WriteMeta(demo.Meta{User: user, JD: jd, Provider: s.provider})
-	}
-
-	chosen := chooseRepos(res.Repos, req.Repos, req.MaxRepos)
+	chosen := chooseRepos(res.Repos, s.selection(req.Repos), req.MaxRepos)
 	if len(chosen) == 0 {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{
 			"error":    "no repos matched the JD (or the requested repos were not found)",
 			"keywords": res.Keywords,
 		})
 		return
+	}
+
+	// Written once the selection is known, because replaying needs the same
+	// repos as well as the same user and JD: the Tailored Summary's prompt is
+	// built from whichever entries survived, so a different tick-box changes
+	// the question (docs/adr/0004). Provider and model are stored apart so the
+	// UI can name the model that actually wrote the prose.
+	if s.recorder != nil {
+		providerName, model, _ := strings.Cut(s.provider, "/")
+		names := make([]string, len(chosen))
+		for i, rs := range chosen {
+			names[i] = rs.Repo.Name
+		}
+		s.recorder.WriteMeta(demo.Meta{
+			User:     user,
+			JD:       jd,
+			Repos:    names,
+			Provider: providerName,
+			Model:    model,
+		})
 	}
 
 	// A repo is only Featured once it becomes a Project Entry (CONTEXT.md), so
@@ -240,7 +273,11 @@ func (s *server) handleGenerate(c *gin.Context) {
 	var failures []repoFailure
 	for _, rs := range chosen {
 		if err := ctx.Err(); err != nil {
-			failures = append(failures, repoFailure{rs.Repo.Name, "evidence", err.Error()})
+			failures = append(failures, repoFailure{
+				Repo:  rs.Repo.Name,
+				Stage: stageTimeout,
+				Error: "the run hit its time limit before this repo was reached",
+			})
 			continue
 		}
 		owner := user
@@ -250,13 +287,36 @@ func (s *server) handleGenerate(c *gin.Context) {
 		pack, err := s.packs.Build(ctx, owner, rs.Repo.Name)
 		if err != nil {
 			log.Printf("evidence for %s failed (continuing with the rest): %v", rs.Repo.Name, err)
-			failures = append(failures, repoFailure{rs.Repo.Name, "evidence", err.Error()})
+			failures = append(failures, repoFailure{
+				Repo:  rs.Repo.Name,
+				Stage: stageEvidence,
+				Error: "its Evidence Pack could not be built: " + err.Error(),
+			})
 			continue
 		}
 		entry, err := s.writer.Entry(ctx, pack, jd, res.Keywords)
 		if err != nil {
 			log.Printf("generation for %s failed (continuing with the rest): %v", rs.Repo.Name, err)
-			failures = append(failures, repoFailure{rs.Repo.Name, "generation", err.Error()})
+			failures = append(failures, repoFailure{
+				Repo:  rs.Repo.Name,
+				Stage: stageGeneration,
+				Error: "generation failed: " + err.Error(),
+			})
+			continue
+		}
+		// An Entry with no surviving bullet is not a Project Entry, so its repo
+		// never becomes Featured. Letting it through would put its technologies
+		// on the Skills line and hide its terms from the Gap Report, while the
+		// CV showed no project for it at all — the exact claim-without-evidence
+		// this whole program exists to prevent.
+		if len(entry.Bullets) == 0 {
+			log.Printf("every bullet for %s was refused (continuing with the rest)", rs.Repo.Name)
+			failures = append(failures, repoFailure{
+				Repo:    rs.Repo.Name,
+				Stage:   stageValidation,
+				Error:   "the model wrote bullets for it; the validator refused every one",
+				Dropped: entry.Dropped,
+			})
 			continue
 		}
 		entries = append(entries, entry)
@@ -305,10 +365,19 @@ const defaultGenerateTimeout = 30 * time.Minute
 // generateTimeout is the ceiling for one full pipeline run, overridable with
 // TAILORCV_GENERATE_TIMEOUT (any Go duration, e.g. "90m").
 func generateTimeout() time.Duration {
-	if d, err := time.ParseDuration(os.Getenv("TAILORCV_GENERATE_TIMEOUT")); err == nil && d > 0 {
-		return d
+	v := os.Getenv("TAILORCV_GENERATE_TIMEOUT")
+	if v == "" {
+		return defaultGenerateTimeout
 	}
-	return defaultGenerateTimeout
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		// Silence here would cost the Job Seeker a run: a typo'd ceiling looks
+		// exactly like a working one until generation is killed mid-way.
+		log.Printf("TAILORCV_GENERATE_TIMEOUT=%q is not a positive Go duration (e.g. %q); falling back to %s",
+			v, "90m", defaultGenerateTimeout)
+		return defaultGenerateTimeout
+	}
+	return d
 }
 
 // inputs resolves the Job Seeker and JD for a request. In demo mode the
@@ -319,6 +388,18 @@ func (s *server) inputs(user, jd string) (string, string) {
 		return s.demoMeta.User, s.demoMeta.JD
 	}
 	return user, jd
+}
+
+// selection resolves which repos to attempt. In demo mode the recorded set wins
+// for the same reason the JD does: the Tailored Summary is prompted with the
+// entries that survived, so featuring a different set asks a question the
+// recording never answered. Fixtures recorded before the set was stored fall
+// back to the request, and the UI disables the tick-boxes when this applies.
+func (s *server) selection(repos []string) []string {
+	if s.demoMeta != nil && len(s.demoMeta.Repos) > 0 {
+		return s.demoMeta.Repos
+	}
+	return repos
 }
 
 // chooseRepos picks the repos to attempt featuring: the explicit override list
@@ -364,7 +445,10 @@ func main() {
 	if *demoMode {
 		fx, err := demo.Load(*demoDir)
 		if err != nil {
-			log.Fatal(err)
+			log.Fatalf("%v\n\nThere is no recorded run to replay. Record one with:\n"+
+				"    go run ./cmd/server -record %s\n"+
+				"then generate a CV in the browser; the fixture is written as you go.\n"+
+				"Point somewhere else with -demo-dir.", err, *demoDir)
 		}
 		srv.users, srv.ranker, srv.packs = fx, rank.NewRanker(fx), fx
 		srv.writer = llm.NewGenerator(fx)

@@ -149,6 +149,12 @@ button.ghost:hover { background: #e4ebf2; }
 }
 .repo-list li:hover { background: #f4f7fa; }
 .repo-list input[type="checkbox"] { margin-top: 3px; }
+
+/* Demo mode: the selection is part of what was recorded, so it is shown but not
+   offered. Dimmed rather than hidden — which repos were featured is one of the
+   more interesting things about the run. */
+.repo-list li.repo-locked { opacity: .72; }
+.repo-list li.repo-locked:hover { background: transparent; cursor: default; }
 .repo-meta { min-width: 0; }
 .repo-name { font-weight: 600; font-size: 14px; }
 .repo-score { font-size: 12px; font-weight: 700; color: var(--accent); margin-left: 6px; }
@@ -401,6 +407,9 @@ body[data-stage="results"] .cv::before {
 .rail-list li { margin-bottom: 8px; line-height: 1.45; }
 .rail-list .rail-term { font-weight: 700; }
 .rail-list .rail-sub { display: block; color: var(--ink-faint); font-size: 11.5px; }
+/* Refused bullets shown under the repo they were written for. */
+.rail-list .dropped-item { margin-top: 6px; margin-bottom: 0; }
+.rail-list li:has(.dropped-item) { margin-bottom: 14px; }
 
 .dropped-group { margin-bottom: 12px; }
 .dropped-group h4 {
@@ -469,4 +478,9 @@ body[data-stage="results"] .cv::before {
   .cv [contenteditable]:focus { outline: none; }
   .cv [contenteditable]:empty { display: none; }
   .cv-entry, .cv-project-head { break-inside: avoid; }
+  /* .cv-project is display:contents, so it has no box to keep together — the
+     orphan to prevent is a project heading stranded at the foot of a page with
+     its bullets overleaf. */
+  .cv-project-head, .cv-project-link { break-after: avoid; }
+  .cv-heading { break-after: avoid; }
 }
