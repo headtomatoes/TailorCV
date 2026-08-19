@@ -1,39 +1,29 @@
-Backend Engineer (Go) — Platform Team
+Backend Engineer (Go) Backend Engineer (Go) - Platform Team
 
 We run the services behind our consumer products: a Go backend, a Postgres
 primary, and traffic that has to keep moving while we ship. The platform team
 owns the APIs, the data layer and the tooling everyone else builds on.
 
 What you'll work on
-
-- Design, build and operate backend services in Go — HTTP and gRPC APIs,
-  background workers, and the sync jobs that keep third-party data current.
-- Model data in PostgreSQL, and use Redis for caching, rate limiting and
-  ephemeral state.
-- Build real-time features on WebSockets, where connection handling and
-  latency actually matter.
+- Design, build and operate backend services in Go - HTTP and gRPC APIs, background workers, and the sync jobs that keep third-party data current.
+- Model data in PostgreSQL, and use Redis for caching, rate limiting and ephemeral state.
+- Build real-time features on WebSockets, where connection handling and latency actually matter.
 - Package services with Docker and run them on Kubernetes.
 - Move us toward an event-driven core with Kafka.
-- Own observability for what you build: dashboards and alerting people trust.
-  We run Grafana.
-- Work close to Linux — networking, performance, and the occasional deep
-  debugging session.
+- Own observability for what you build: dashboards and alerting people trust. We run Grafana.
+- Work close to Linux - networking, performance, and the occasional deep debugging session.
 
 What we're looking for
-
 - Solid Go, including concurrency and a feel for when to reach for it.
 - PostgreSQL and Redis used in anger, not just tutorials.
 - gRPC or a comparable RPC layer for service-to-service communication.
 - Docker day to day, and comfort operating on Kubernetes.
 - Kafka or another message broker.
-- A real testing habit: unit testing and integration testing you'd stake a
-  deploy on.
+- A real testing habit: unit testing and integration testing you'd stake a deploy on.
 - Comfortable on Linux; bonus if you've been into the networking internals.
 - An interest in distributed systems and the failure modes that come with them.
 
 Nice to have
-
 - Python for tooling, scripts or data work.
 - Anything low-level: eBPF, kernel networking, performance tracing.
-- Security-minded work: DDoS mitigation, intrusion detection, or
-  authentication and access control flows.
+- Security-minded work: DDoS mitigation, intrusion detection, or authentication and access control flows.

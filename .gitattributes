@@ -1,0 +1,14 @@
+# Normalise everything to LF in the repository and check it out as LF on every
+# platform. Without this, core.autocrlf=true leaves a Windows working tree in
+# CRLF: `gofmt -l` then reports every Go file, and a contributor on Linux sees
+# a whole-file diff on files nobody touched.
+* text=auto eol=lf
+
+# Recorded fixtures are byte-keyed: replay looks a prompt up by the SHA-256 of
+# its bytes, so a fixture that arrives CRLF on one machine and LF on another
+# replays on the first and misses on the second. Pinning LF is what makes a
+# recording reproduce identically everywhere (docs/adr/0004).
+testdata/** text eol=lf
+
+*.png binary
+*.pdf binary
