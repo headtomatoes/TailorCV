@@ -1,0 +1,13 @@
+{
+  "user": "headtomatoes",
+  "jd": "Backend Engineer (Go) Backend Engineer (Go) - Platform Team\n\nWe run the services behind our consumer products: a Go backend, a Postgres\nprimary, and traffic that has to keep moving while we ship. The platform team\nowns the APIs, the data layer and the tooling everyone else builds on.\n\nWhat you'll work on\n- Design, build and operate backend services in Go - HTTP and gRPC APIs, background workers, and the sync jobs that keep third-party data current.\n- Model data in PostgreSQL, and use Redis for caching, rate limiting and ephemeral state.\n- Build real-time features on WebSockets, where connection handling and latency actually matter.\n- Package services with Docker and run them on Kubernetes.\n- Move us toward an event-driven core with Kafka.\n- Own observability for what you build: dashboards and alerting people trust. We run Grafana.\n- Work close to Linux - networking, performance, and the occasional deep debugging session.\n\nWhat we're looking for\n- Solid Go, including concurrency and a feel for when to reach for it.\n- PostgreSQL and Redis used in anger, not just tutorials.\n- gRPC or a comparable RPC layer for service-to-service communication.\n- Docker day to day, and comfort operating on Kubernetes.\n- Kafka or another message broker.\n- A real testing habit: unit testing and integration testing you'd stake a deploy on.\n- Comfortable on Linux; bonus if you've been into the networking internals.\n- An interest in distributed systems and the failure modes that come with them.\n\nNice to have\n- Python for tooling, scripts or data work.\n- Anything low-level: eBPF, kernel networking, performance tracing.\n- Security-minded work: DDoS mitigation, intrusion detection, or authentication and access control flows.",
+  "repos": [
+    "mangahub",
+    "ddos-early-warning",
+    "Ebay-clone",
+    "CA"
+  ],
+  "provider": "ollama",
+  "model": "qwen2.5:7b-instruct",
+  "recorded_at": "2026-08-19T11:47:21.6318467Z"
+}
