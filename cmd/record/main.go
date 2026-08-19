@@ -76,14 +76,17 @@ func main() {
 	}
 
 	payload := map[string]any{
-		"user":  "headtomatoes",
-		"jd":    string(jdBytes),
-		"repos": []string{"mangahub", "ddos-early-warning", "Ebay-clone", "gamehub"},
+		"user": "headtomatoes",
+		"jd":   string(jdBytes),
+		// Must match meta.json's "repos" in the committed fixture. The selection is
+		// part of the question a recording answers, so a different list here
+		// quietly replaces the recording rather than reproducing it.
+		"repos": []string{"mangahub", "ddos-early-warning", "Ebay-clone", "CA"},
 	}
-	
+
 	payloadBytes, _ := json.Marshal(payload)
 	log.Println("Triggering generation. This will take 20-40 minutes...")
-	
+
 	req, err := http.NewRequest("POST", "http://localhost:8080/api/generate", bytes.NewReader(payloadBytes))
 	if err != nil {
 		log.Fatalf("Failed to create request: %v", err)
@@ -92,7 +95,7 @@ func main() {
 
 	// No timeout since generation takes a long time
 	client := &http.Client{Timeout: 0}
-	
+
 	start := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
