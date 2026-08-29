@@ -1,5 +1,6 @@
 # TailorCV
 
+![TailorCV Demo](docs/demo.webp)
 Give it your GitHub username and a job description. It picks your most relevant
 public repositories, reads them, and writes the "Projects" section of your CV in
 the posting's own vocabulary — with every bullet backed by a file in the repo,

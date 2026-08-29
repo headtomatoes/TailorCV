@@ -35,6 +35,7 @@ type Provider interface {
 //
 //	TAILORCV_PROVIDER=ollama (default)  → OLLAMA_HOST, OLLAMA_MODEL, OLLAMA_NUM_CTX
 //	TAILORCV_PROVIDER=claude            → ANTHROPIC_API_KEY, TAILORCV_CLAUDE_MODEL
+//	TAILORCV_PROVIDER=gemini            → GEMINI_API_KEY, TAILORCV_GEMINI_MODEL
 func NewProviderFromEnv() (Provider, error) {
 	switch p := strings.ToLower(os.Getenv("TAILORCV_PROVIDER")); p {
 	case "", "ollama":
@@ -45,8 +46,14 @@ func NewProviderFromEnv() (Provider, error) {
 			return nil, fmt.Errorf("TAILORCV_PROVIDER=claude requires ANTHROPIC_API_KEY")
 		}
 		return NewClaude(key, os.Getenv("TAILORCV_CLAUDE_MODEL")), nil
+	case "gemini":
+		key := os.Getenv("GEMINI_API_KEY")
+		if key == "" {
+			return nil, fmt.Errorf("TAILORCV_PROVIDER=gemini requires GEMINI_API_KEY")
+		}
+		return NewGemini(key, os.Getenv("TAILORCV_GEMINI_MODEL")), nil
 	default:
-		return nil, fmt.Errorf("unknown TAILORCV_PROVIDER %q (want ollama or claude)", p)
+		return nil, fmt.Errorf("unknown TAILORCV_PROVIDER %q (want ollama, claude, or gemini)", p)
 	}
 }
 
